@@ -29,3 +29,5 @@
 - 公開ZIPを確認した後、署名済みappcastをバイト変更せずupdates/appcast.xmlへコピー。日英READMEとLPのDMGリンクも0.3.0へ変更。
 
 公開先: https://github.com/mani1261790/NotchCompressor/releases/tag/v0.3.0
+
+公開後確認: 公開Sparkleフィードは署名済み候補とバイト一致し、署名検証に成功。GitHub Pagesの配信（https://github.com/mani1261790/NotchCompressor/actions/runs/46925627033）も成功し、公開LPの日英それぞれのリンクが照合済み0.3.0 DMGを指すことを確認した。インストール済みアプリへの更新・再起動の実施とは区別する。
