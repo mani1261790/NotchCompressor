@@ -318,6 +318,13 @@ final class NotchPanelController {
             guard widgets.showClock || widgets.showMusic else {
                 hover.reset(); collapse(); return
             }
+            // The hover exit grace period belongs to the original display.
+            // Do not carry its expanded state onto the display under the pointer.
+            if hover.expanded, panel.screen?.frame != screen.frame {
+                hover.reset()
+                collapse()
+                return
+            }
             if leftDown {
                 if presentation.visible && presentation.showingWidgets && panel.frame.contains(pointer) { return }
                 hover.reset(); collapse(); return

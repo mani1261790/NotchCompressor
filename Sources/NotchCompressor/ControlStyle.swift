@@ -1,5 +1,85 @@
 import SwiftUI
 
+/// A full-width settings action, with its description inside the hit target.
+struct SettingsActionRow: View {
+    let title: String
+    let symbol: String
+    var detail: String? = nil
+    var destinationSymbol = "chevron.right"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18))
+                    .foregroundStyle(.tint)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.callout.weight(.medium))
+                    if let detail {
+                        Text(detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                Image(systemName: destinationSymbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .modifier(SettingsActionRowStyle())
+        .modifier(PointingHandCursor())
+    }
+}
+
+private struct SettingsActionRowStyle: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.buttonStyle(.glass).buttonBorderShape(.roundedRectangle(radius: 12))
+        } else {
+            content.buttonStyle(.plain)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
+/// Keep cursor ownership balanced when a control is disabled or removed mid-hover.
+struct PointingHandCursor: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var ownsCursor = false
+
+    func body(content: Content) -> some View {
+        content
+            .onContinuousHover { phase in
+                switch phase {
+                case .active where isEnabled:
+                    if !ownsCursor {
+                        NSCursor.pointingHand.push()
+                        ownsCursor = true
+                    } else {
+                        NSCursor.pointingHand.set()
+                    }
+                default:
+                    releaseCursor()
+                }
+            }
+            .onChange(of: isEnabled) { _, enabled in
+                if !enabled { releaseCursor() }
+            }
+            .onDisappear { releaseCursor() }
+    }
+
+    private func releaseCursor() {
+        guard ownsCursor else { return }
+        NSCursor.pop()
+        ownsCursor = false
+    }
+}
+
 /// Native Liquid Glass on Tahoe, with the same rounded controls on older macOS.
 struct CapsuleControlStyle: ViewModifier {
     var prominent = false
@@ -88,37 +168,32 @@ extension View {
     }
 }
 
-/// Explicit native glass buttons rather than AppKit's flat segmented picker.
-struct GlassChoicePicker<Value: Hashable>: View {
+/// A single-selection menu with a Liquid Glass surface and native checkmarks.
+struct GlassMenuPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let values: [Value]
     let label: (Value) -> String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.callout.weight(.medium))
-            if #available(macOS 26.0, *) {
-                GlassEffectContainer(spacing: 6) { choices }
-            } else {
-                choices
-            }
-        }.padding(.vertical, 4)
-    }
-
-    private var choices: some View {
-        HStack(spacing: 6) {
-            ForEach(values, id: \.self) { value in
-                Button {
-                    selection = value
-                } label: {
-                    Text(label(value)).lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity).padding(.vertical, 3)
+        LabeledContent(title) {
+            Menu {
+                Picker(title, selection: $selection) {
+                    ForEach(values, id: \.self) { value in
+                        Text(label(value)).tag(value)
+                    }
                 }
-                .capsuleControl(prominent: selection == value)
-                .accessibilityLabel(title + ": " + label(value))
-                .accessibilityAddTraits(selection == value ? .isSelected : [])
+                .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(label(selection))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                }
             }
+            .capsuleMenu()
+            .accessibilityLabel(title)
+            .accessibilityValue(label(selection))
         }
     }
 }

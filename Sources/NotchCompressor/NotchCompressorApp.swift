@@ -256,7 +256,9 @@ struct DropPanel: View {
                                 }
                                 .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.92)))
                             } else if presentation.showingWidgets {
-                                NotchDashboardView(widgets: widgets).transition(.opacity)
+                                NotchDashboardView(widgets: widgets)
+                                    .disabled(!presentation.visible)
+                                    .transition(.opacity)
                             } else {
                                 VStack(spacing: 12) {
                                     HStack(spacing: 8) {

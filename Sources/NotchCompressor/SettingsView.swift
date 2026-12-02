@@ -80,7 +80,7 @@ struct SettingsView: View {
         Form {
             if category == .compression {
                 Section {
-                    GlassChoicePicker(
+                    GlassMenuPicker(
                         title: L10n.text("settings.quality"), selection: $queue.settings.quality,
                         values: CompressionQuality.allCases, label: { $0.title })
                     Text(queue.settings.quality.explanation)
@@ -141,14 +141,14 @@ struct SettingsView: View {
                     Label(L10n.text("settings.compression"), systemImage: "slider.horizontal.3")
                 }
                 Section {
-                    GlassChoicePicker(
+                    GlassMenuPicker(
                         title: L10n.text("settings.fps"),
                         selection: Binding(
                             get: { queue.settings.effectiveVideoFrameRate },
                             set: { queue.settings.videoFrameRate = $0 }),
                         values: VideoFrameRate.allCases, label: { $0.title })
 
-                    GlassChoicePicker(
+                    GlassMenuPicker(
                         title: L10n.text("settings.videoSpeed"),
                         selection: Binding(
                             get: { queue.settings.effectiveVideoEncodingSpeed },
@@ -161,11 +161,21 @@ struct SettingsView: View {
             }
             if category == .images {
                 Section {
-                    HStack {
-                        Button(L10n.text("quality.compact")) { queue.settings.imageQuality = 70 }.capsuleControl()
-                        Button(L10n.text("quality.balanced")) { queue.settings.imageQuality = 85 }.capsuleControl()
-                        Button(L10n.text("quality.gentle")) { queue.settings.imageQuality = 95 }.capsuleControl()
-                    }
+                    GlassMenuPicker(
+                        title: L10n.text("settings.quality"),
+                        selection: Binding(
+                            get: { queue.settings.effectiveImageQuality },
+                            set: { queue.settings.imageQuality = $0 }),
+                        values: [70.0, 85, 95].contains(queue.settings.effectiveImageQuality)
+                            ? [70.0, 85, 95] : [70.0, 85, 95, queue.settings.effectiveImageQuality],
+                        label: { value in
+                            switch value {
+                            case 70: L10n.text("quality.compact")
+                            case 85: L10n.text("quality.balanced")
+                            case 95: L10n.text("quality.gentle")
+                            default: L10n.text("quality.custom")
+                            }
+                        })
                     LabeledContent(
                         L10n.text("image.jpegQualityLabel"),
                         value: L10n.integer(Int(queue.settings.effectiveImageQuality)))
@@ -193,22 +203,22 @@ struct SettingsView: View {
             }
             if category == .audio {
                 Section {
-                    HStack {
-                        Button(L10n.text("audio.voicePreset")) { queue.settings.standaloneAudioKbps = 96 }
-                            .capsuleControl()
-                        Button(L10n.text("quality.balanced")) { queue.settings.standaloneAudioKbps = 160 }
-                            .capsuleControl()
-                        Button(L10n.text("audio.musicPreset")) { queue.settings.standaloneAudioKbps = 256 }
-                            .capsuleControl()
-                    }
-                    Picker(
-                        L10n.text("audio.bitrate"),
+                    GlassMenuPicker(
+                        title: L10n.text("audio.bitrate"),
                         selection: Binding(
                             get: { queue.settings.effectiveStandaloneAudioKbps },
-                            set: { queue.settings.standaloneAudioKbps = $0 })
-                    ) {
-                        ForEach([64, 96, 128, 160, 192, 256], id: \.self) { rate in Text("\(rate) kbps").tag(rate) }
-                    }
+                            set: { queue.settings.standaloneAudioKbps = $0 }),
+                        values: [64, 96, 128, 160, 192, 256],
+                        label: { rate in
+                            let preset: String? =
+                                switch rate {
+                                case 96: L10n.text("audio.voicePreset")
+                                case 160: L10n.text("quality.balanced")
+                                case 256: L10n.text("audio.musicPreset")
+                                default: nil
+                                }
+                            return preset.map { "\($0) · \(rate) kbps" } ?? "\(rate) kbps"
+                        })
                     LabeledContent(
                         L10n.text("audio.minuteEstimate"),
                         value: String(
@@ -250,10 +260,10 @@ struct SettingsView: View {
             }
             if category == .notch {
                 Section {
-                    GlassChoicePicker(
+                    GlassMenuPicker(
                         title: L10n.text("widgets.clock"), selection: $widgets.clockDisplay,
                         values: NotchWidgetDisplay.allCases, label: { $0.title })
-                    GlassChoicePicker(
+                    GlassMenuPicker(
                         title: L10n.text("widgets.music"), selection: $widgets.musicDisplay,
                         values: NotchWidgetDisplay.allCases, label: { $0.title })
                     Toggle(L10n.text("widgets.idleBackground"), isOn: $widgets.showIdleBackground).toggleStyle(.switch)
@@ -283,41 +293,32 @@ struct SettingsView: View {
                                             ?? "NotchCompressor")
                                 )
                                 .font(.caption).foregroundStyle(.secondary)
-                                Button {
+                                SettingsActionRow(
+                                    title: L10n.text("music.openPermissions"), symbol: "lock.shield",
+                                    destinationSymbol: "arrow.up.forward"
+                                ) {
                                     widgets.openMusicPermissionSettings()
-                                } label: {
-                                    Label(L10n.text("music.openPermissions"), systemImage: "arrow.up.forward.app")
-                                }.capsuleControl()
+                                }
                             } else if widgets.connection == .closed || widgets.connection == .ready {
-                                Button {
+                                SettingsActionRow(
+                                    title: L10n.text("music.openApp"), symbol: "music.note",
+                                    destinationSymbol: "arrow.up.forward"
+                                ) {
                                     widgets.openMusic()
-                                } label: {
-                                    Label(L10n.text("music.openApp"), systemImage: "arrow.up.forward.app")
-                                }.capsuleControl()
+                                }
                             }
                             if widgets.connecting {
                                 HStack {
                                     ProgressView().controlSize(.small)
                                     Text(L10n.text("music.checking")).font(.caption)
                                 }
-                            } else {
-                                Button {
+                            } else if widgets.connection == .permissionNeeded {
+                                SettingsActionRow(
+                                    title: L10n.text("music.allow"), symbol: "hand.raised",
+                                    destinationSymbol: "chevron.right"
+                                ) {
                                     widgets.connect()
-                                } label: {
-                                    Label(
-                                        L10n.text(
-                                            widgets.connection == .permissionNeeded ? "music.allow" : "music.recheck"),
-                                        systemImage: widgets.connection == .permissionNeeded
-                                            ? "hand.raised" : "arrow.clockwise")
-                                }.capsuleControl()
-                            }
-                            if let date = widgets.lastConnectionCheck, !widgets.connecting {
-                                Text(
-                                    L10n.text(
-                                        "music.checked",
-                                        date.formatted(.dateTime.hour().minute().second().locale(L10n.locale)))
-                                )
-                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                }
                             }
                         }.padding(.vertical, 4)
                     }
@@ -341,11 +342,12 @@ struct SettingsView: View {
                     if loginStatus == .requiresApproval {
                         Label(L10n.text("settings.approval"), systemImage: "exclamationmark.circle")
                             .font(.callout)
-                        Button {
+                        SettingsActionRow(
+                            title: L10n.text("settings.loginItems"), symbol: "person.crop.circle",
+                            destinationSymbol: "arrow.up.forward"
+                        ) {
                             SMAppService.openSystemSettingsLoginItems()
-                        } label: {
-                            Label(L10n.text("settings.loginItems"), systemImage: "arrow.up.forward.app")
-                        }.capsuleControl()
+                        }
                     }
                     if let message { Text(message).font(.callout).foregroundStyle(.orange) }
                     if let loginDetails {
@@ -374,13 +376,7 @@ struct SettingsView: View {
                         )
                         .font(.callout)
                     }
-                    if notifications.authorization == .notDetermined {
-                        Button {
-                            Task { await notifications.setEnabled(true) }
-                        } label: {
-                            Label(L10n.text("notify.request"), systemImage: "bell.badge")
-                        }.capsuleControl(prominent: true).disabled(notifications.changing)
-                    } else if notifications.authorization == .denied {
+                    if notifications.authorization == .denied {
                         Text(
                             L10n.text(
                                 "notify.settingsSteps",
@@ -388,11 +384,12 @@ struct SettingsView: View {
                             )
                         )
                         .font(.callout).textSelection(.enabled)
-                        Button {
+                        SettingsActionRow(
+                            title: L10n.text("notify.openSettings"), symbol: "bell",
+                            destinationSymbol: "arrow.up.forward"
+                        ) {
                             notifications.openSettings()
-                        } label: {
-                            Label(L10n.text("notify.openSettings"), systemImage: "arrow.up.forward.app")
-                        }.capsuleControl(prominent: true)
+                        }
                     }
                 } header: {
                     Label(L10n.text("settings.notifications"), systemImage: "bell")
@@ -415,9 +412,11 @@ struct SettingsView: View {
                             get: { updates.automaticallyChecks }, set: { updates.automaticallyChecks = $0 })
                     )
                     .toggleStyle(.switch)
-                    Button(L10n.text("app.checkUpdates")) { updates.check() }
-                        .capsuleControl()
-                        .disabled(!updates.canCheck || queue.isBusy)
+                    SettingsActionRow(
+                        title: L10n.text("app.checkUpdates"), symbol: "arrow.clockwise",
+                        destinationSymbol: "arrow.clockwise"
+                    ) { updates.check() }
+                    .disabled(!updates.canCheck || queue.isBusy)
                     Text(L10n.text("settings.updateHint"))
                         .font(.caption).foregroundStyle(.secondary)
                     if let status = updates.status { Text(status).font(.caption).foregroundStyle(.secondary) }
@@ -430,13 +429,10 @@ struct SettingsView: View {
                     Label(L10n.text("settings.updates"), systemImage: "arrow.down.circle")
                 }
                 Section {
-                    Button {
-                        showingDiagnostics = true
-                    } label: {
-                        Label(L10n.text("settings.diagnostics"), systemImage: "stethoscope")
-                    }.capsuleControl()
-                    Text(L10n.text("settings.supportHint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                    SettingsActionRow(
+                        title: L10n.text("settings.diagnostics"), symbol: "stethoscope",
+                        detail: L10n.text("settings.supportHint")
+                    ) { showingDiagnostics = true }
                 } header: {
                     Text(L10n.text("settings.support"))
                 }
@@ -447,13 +443,14 @@ struct SettingsView: View {
                             ?? L10n.text("app.development"))
                     Text("NotchCompressor · Apache 2.0\nFFmpeg 9.0.1 · LGPL 2.1 or later\nSparkle 2.10.1 · MIT")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button {
+                    SettingsActionRow(
+                        title: L10n.text("settings.licenses"), symbol: "doc.text",
+                        destinationSymbol: "arrow.up.forward"
+                    ) {
                         if let url = Bundle.main.resourceURL?.appendingPathComponent("Licenses") {
                             NSWorkspace.shared.open(url)
                         }
-                    } label: {
-                        Label(L10n.text("settings.licenses"), systemImage: "doc.text")
-                    }.capsuleControl()
+                    }
                 } header: {
                     Text(L10n.text("settings.about"))
                 }

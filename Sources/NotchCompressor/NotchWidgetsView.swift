@@ -31,10 +31,12 @@ struct NotchWidgetsView: View {
                 }
             } else {
                 // External displays have no camera gap: keep the visible content together.
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     if widgets.persistentClock { NotchClockView(compact: true) }
                     if widgets.persistentMusic, let track = widgets.track {
-                        AlbumArtworkView(data: track.artwork).frame(width: 22, height: 22)
+                        if !widgets.persistentClock {
+                            AlbumArtworkView(data: track.artwork).frame(width: 22, height: 22)
+                        }
                         musicTitle(track)
                     } else if widgets.persistentClock {
                         dateLabel
@@ -77,6 +79,7 @@ struct NotchWidgetsView: View {
 struct NotchDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var widgets: NotchWidgetsController
+    @State private var playbackHovered = false
     var body: some View {
         HStack(spacing: 14) {
             Spacer(minLength: 0)
@@ -84,16 +87,15 @@ struct NotchDashboardView: View {
                 NotchClockView(compact: false)
             }
             if widgets.showMusic {
-                VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
                     if let track = widgets.track {
-                        HStack(spacing: 8) {
-                            AlbumArtworkView(data: track.artwork).frame(width: 40, height: 40)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(track.title).font(.callout.weight(.semibold)).lineLimit(2)
-                                    .contentTransition(.opacity)
-                                Text(track.artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            }
+                        AlbumArtworkView(data: track.artwork).frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(track.title).font(.callout.weight(.semibold)).lineLimit(2)
+                                .contentTransition(.opacity)
+                            Text(track.artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         HStack(spacing: 10) {
                             Button {
                                 widgets.togglePlayback()
@@ -101,6 +103,8 @@ struct NotchDashboardView: View {
                                 ZStack {
                                     if widgets.controlling {
                                         ProgressView().controlSize(.mini)
+                                    } else if track.playing && !playbackHovered {
+                                        PlaybackActivityView(playing: true).accessibilityHidden(true)
                                     } else {
                                         Image(systemName: track.playing ? "pause.fill" : "play.fill")
                                     }
@@ -108,24 +112,25 @@ struct NotchDashboardView: View {
 
                             }
                             .modifier(CircularControlStyle())
+                            .modifier(PointingHandCursor())
+                            .onHover { playbackHovered = $0 }
+                            .onDisappear { playbackHovered = false }
                             .disabled(widgets.controlling)
                             .accessibilityLabel(L10n.text(track.playing ? "widgets.pause" : "widgets.play"))
                             .help(L10n.text(track.playing ? "widgets.pause" : "widgets.play"))
-                            if track.playing && !widgets.controlling {
-                                PlaybackActivityView(playing: true).accessibilityHidden(true)
-                            }
                             if widgets.statusKey == "widgets.controlFailed" {
                                 Image(systemName: "exclamationmark.circle")
                                     .help(L10n.text("widgets.controlFailed"))
                                     .accessibilityLabel(L10n.text("widgets.controlFailed"))
                             }
-                        }
+                        }.fixedSize()
                     } else {
                         Label(
                             L10n.text(widgets.playbackIssue ?? widgets.statusKey ?? "widgets.noTrack"),
                             systemImage: "music.note"
                         )
                         .font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if widgets.connection == .ready || widgets.controlling || widgets.playbackIssue != nil {
                             Button {
                                 widgets.togglePlayback()
@@ -139,13 +144,14 @@ struct NotchDashboardView: View {
                                 }.frame(width: 34, height: 34)
                             }
                             .modifier(CircularControlStyle())
+                            .modifier(PointingHandCursor())
+                            .fixedSize()
                             .disabled(widgets.controlling || (widgets.track == nil && widgets.connection != .ready))
                             .accessibilityLabel(L10n.text("widgets.play"))
                             .help(L10n.text("music.startHint"))
                         }
                     }
-                }.frame(
-                    maxWidth: widgets.showClock ? .infinity : 280, alignment: widgets.showClock ? .leading : .center)
+                }.frame(maxWidth: .infinity)
             }
             if !widgets.showClock && !widgets.showMusic {
                 Text(L10n.text("widgets.chooseContent")).font(.callout).foregroundStyle(.secondary)
@@ -161,6 +167,7 @@ struct NotchDashboardView: View {
             }
             .buttonStyle(.plain)
             .background(.white.opacity(0.12), in: Circle())
+            .modifier(PointingHandCursor())
             .accessibilityLabel(L10n.text("ui.settings"))
             .help(L10n.text("ui.settings"))
         }

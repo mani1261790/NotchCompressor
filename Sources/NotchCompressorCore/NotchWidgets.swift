@@ -16,7 +16,10 @@ public struct NotchWidgetGeometry: Equatable {
         cameraWidth = topInset > 0 ? min(screen.width, physicalWidth + 2 * max(0, cameraPadding)) : 0
         let center = topInset > 0 ? (cameraRect?.midX ?? screen.midX) : screen.midX
         let available = max(0, min(center - screen.minX, screen.maxX - center) - cameraWidth / 2)
-        sideWidth = min(max(0, preferredSideWidth), available)
+        // Without a camera cutout, use one notch-sized strip rather than
+        // adding the two independent information regions used on MacBooks.
+        let requestedSideWidth = topInset > 0 ? preferredSideWidth : 90
+        sideWidth = min(max(0, requestedSideWidth), available)
         let height = max(28, topInset)
         frame = CGRect(
             x: center - cameraWidth / 2 - sideWidth, y: screen.maxY - height,

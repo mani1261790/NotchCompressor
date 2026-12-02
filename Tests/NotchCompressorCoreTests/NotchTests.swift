@@ -3,6 +3,26 @@ import XCTest
 @testable import NotchCompressorCore
 
 final class NotchTests: XCTestCase {
+    func testPersistentWidgetsWithoutCameraStayAtNotchWidth() {
+        for screen in [
+            CGRect(x: 0, y: 0, width: 1920, height: 1080),
+            CGRect(x: -1920, y: 200, width: 1920, height: 1080),
+            CGRect(x: 0, y: 0, width: 140, height: 300),
+        ] {
+            for sideWidth: CGFloat in [120, 160] {
+                let layout = NotchWidgetGeometry(
+                    screen: screen, topInset: 0, notchWidth: 180,
+                    preferredSideWidth: sideWidth)
+                XCTAssertEqual(layout.frame.width, min(180, screen.width))
+                XCTAssertEqual(layout.frame.height, 28)
+                XCTAssertEqual(layout.frame.midX, screen.midX)
+                XCTAssertEqual(layout.frame.maxY, screen.maxY)
+                XCTAssertEqual(layout.cameraWidth, 0)
+                XCTAssertTrue(screen.contains(layout.frame))
+            }
+        }
+    }
+
     func testTransitionKeepsActualPersistentWidthAndCameraOffset() {
         let expanded = CGRect(x: 480, y: 720, width: 480, height: 180)
         // A wide physical cutout plus two information regions can exceed 480pt.
