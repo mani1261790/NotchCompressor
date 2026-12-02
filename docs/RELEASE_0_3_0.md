@@ -1,6 +1,6 @@
 # NotchCompressor 0.3.0 配布記録
 
-2026-12-03（日本時間）の配布候補。0.3.0 / build 30。
+2026-12-03（日本時間）、0.3.0 / build 30を正式公開。
 
 ## 変更
 
@@ -17,4 +17,15 @@
 
 現在の検証機に接続されているのは物理ノッチなしの外部モニター2台。上記は現行ビューの描画検証であり、物理ノッチ搭載機の実機確認を意味しない。macOSの新規通知許可ダイアログ、既存インストールへのSparkle更新・再起動は、この候補では未確認。
 
-署名、公証、全テスト、公開後の配布物検証は完了後に追記する。
+## 配布結果
+
+- ソースコミット: `f3d5abbfc782024a31b45343a73db0133b6bbf61`。タグ `v0.3.0`。PR #46をmainへマージ。
+- CI: https://github.com/mani1261790/NotchCompressor/actions/runs/46924221766 — 書式、翻訳、テスト、配布リハーサル成功。リリース検証を明示実行できるようworkflow_dispatchも追加。
+- ローカルの配布リハーサル成功。日英DMGのApplicationsリンク、配置、内包アプリの署名、チェックサムを検査。
+- Developer ID署名、アプリと日英DMGの公証、staple、Gatekeeper検査成功。
+- 公証ID: アプリ `fe24d42e-10b1-4305-a110-9feac5b6f205`、日本語DMG `8cec8e14-3773-44d5-a477-83efa6c8ba61`、英語DMG `a3d2e044-fbe6-4279-90ac-3e3b210366ca`。
+- 公証済み配布アプリ内のFFmpeg・ffprobe・NotchImageWorkerを指定し、実メディア関連25テストに追加で成功。
+- GitHub Releaseの下書きから7成果物を再取得し、チェックサムファイル自体を含めローカル原本とバイト一致。正式公開後も全7成果物を認証なしで取得し、同じ照合に成功。
+- 公開ZIPを確認した後、署名済みappcastをバイト変更せずupdates/appcast.xmlへコピー。日英READMEとLPのDMGリンクも0.3.0へ変更。
+
+公開先: https://github.com/mani1261790/NotchCompressor/releases/tag/v0.3.0
