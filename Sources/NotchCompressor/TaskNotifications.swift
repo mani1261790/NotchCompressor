@@ -14,6 +14,7 @@ final class TaskNotifications: NSObject, ObservableObject, UNUserNotificationCen
     private var subscriptions = Set<AnyCancellable>()
     private weak var queue: JobQueue?
     private let center = UNUserNotificationCenter.current()
+    private var authorizationTask: Task<Bool, Error>?
 
     func start(queue: JobQueue) {
         guard subscriptions.isEmpty else { return }
@@ -56,7 +57,7 @@ final class TaskNotifications: NSObject, ObservableObject, UNUserNotificationCen
         do {
             enabled = true
             UserDefaults.standard.set(true, forKey: "taskNotificationsEnabled")
-            _ = try await center.requestAuthorization(options: [.alert])
+            _ = try await requestAuthorization()
             await refresh()
         } catch {
             status = L10n.text("notify.setupError")
@@ -87,9 +88,29 @@ final class TaskNotifications: NSObject, ObservableObject, UNUserNotificationCen
         }
     }
 
+    private func requestAuthorization() async throws -> Bool {
+        // Simultaneous completions and the settings toggle share one OS prompt.
+        if let authorizationTask { return try await authorizationTask.value }
+        let task = Task { try await center.requestAuthorization(options: [.alert]) }
+        authorizationTask = task
+        defer { authorizationTask = nil }
+        return try await task.value
+    }
+
     private func send(title: String, body: String, workspaceJobID: UUID? = nil) async {
         guard enabled else { return }
-        let settings = await center.notificationSettings()
+        var settings = await center.notificationSettings()
+        guard enabled else { return }
+        if settings.authorizationStatus == .notDetermined {
+            do {
+                _ = try await requestAuthorization()
+                await refresh()
+                settings = await center.notificationSettings()
+            } catch {
+                status = L10n.text("notify.setupError")
+                return
+            }
+        }
         guard enabled, settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         else { return }
         let content = UNMutableNotificationContent()

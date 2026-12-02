@@ -331,7 +331,7 @@
 "settings.summary.saving" = "ドロップ先の動作と原本の保護について。";
 "settings.summary.updates" = "更新の確認と、困ったときのサポート。";
 
-"notify.notRequested" = "通知の許可がまだありません。完了・失敗をお知らせするには許可してください。";
+"notify.notRequested" = "通知がオンの場合、初めて完了・失敗をお知らせするときに、macOSが通知の許可を確認します。";
 "notify.request" = "通知を許可する";
 "notify.openSettings" = "macOSの通知設定を開く";
 "notify.settingsSteps" = "「%@」を選び、「通知を許可」をオンにしてください。戻ると許可状態を自動で確認します。";

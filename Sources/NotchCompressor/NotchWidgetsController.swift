@@ -15,7 +15,11 @@ final class NotchWidgetsController: ObservableObject {
     @Published var musicDisplay: NotchWidgetDisplay {
         didSet {
             UserDefaults.standard.set(musicDisplay.rawValue, forKey: "notch.musicDisplay")
-            if musicDisplay == .off { track = nil; statusKey = nil }
+            if musicDisplay == .off {
+                track = nil; statusKey = nil
+            } else {
+                refresh()
+            }
         }
     }
     var showClock: Bool { clockDisplay != .off }
@@ -27,7 +31,6 @@ final class NotchWidgetsController: ObservableObject {
     @Published private(set) var track: NowPlayingTrack?
     @Published private(set) var statusKey: String?
     @Published private(set) var connecting = false
-    @Published private(set) var lastConnectionCheck: Date?
     @Published private(set) var controlling = false
     @Published private(set) var reading = false
     private var playbackRevision = 0
@@ -60,6 +63,7 @@ final class NotchWidgetsController: ObservableObject {
                 self?.sleeping = false; self?.refresh()
             }
         }
+        refresh()
     }
 
     var connection: MusicConnectionState {
@@ -135,7 +139,7 @@ final class NotchWidgetsController: ObservableObject {
                 .processIdentifier
         else {
             track = nil; statusKey = "widgets.openMusic"
-            if askPermission { connecting = false; lastConnectionCheck = .now }
+            if askPermission { connecting = false }
             return
         }
         reading = true
@@ -147,7 +151,7 @@ final class NotchWidgetsController: ObservableObject {
                 MusicTrackReader.read(pid: pid, askPermission: askPermission, previous: previous)
             }.value
             reading = false
-            if askPermission { connecting = false; lastConnectionCheck = .now }
+            if askPermission { connecting = false }
             guard showMusic, !sleeping else { return }
             guard revision == playbackRevision else {
                 // A poll started before the click must not restore the old icon.

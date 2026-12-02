@@ -331,7 +331,7 @@
 "settings.summary.saving" = "Drop behavior and how originals are protected.";
 "settings.summary.updates" = "Check for updates and get help.";
 
-"notify.notRequested" = "Notification permission has not been requested. Allow notifications to receive completion and failure alerts.";
+"notify.notRequested" = "When notifications are enabled, macOS will ask for permission before the first completion or failure alert.";
 "notify.request" = "Allow notifications";
 "notify.openSettings" = "Open macOS notification settings";
 "notify.settingsSteps" = "Select “%@” and turn on Allow notifications. Permission is checked again when you return.";
