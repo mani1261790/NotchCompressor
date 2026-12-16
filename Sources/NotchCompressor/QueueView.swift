@@ -34,43 +34,17 @@ struct QueueView: View {
                     }
                 }
                 Spacer()
-                Menu {
-                    ForEach(CompressionMode.allCases) { mode in
-                        Button {
-                            app.chooseVideos(mode: mode)
-                        } label: {
-                            Label(mode.selectionTitle, systemImage: mode.selectionSymbol)
-                        }
-                    }
-                } label: {
-                    Color.clear.frame(width: 36, height: 36)
-                }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden)
-                .frame(width: 44, height: 44).modifier(GlassCircleSurface())
-                // Center against the visible circle, independent of NSMenu's label insets.
-                .overlay {
-                    Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .medium))
-                        .frame(width: 44, height: 44, alignment: .center)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                .help(L10n.text("queue.addHelp")).accessibilityLabel(L10n.text("queue.add"))
+                IconControl(title: L10n.text("queue.add"), symbol: "plus") { app.chooseFiles() }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .modifier(PointingHandCursor())
                 IconControl(title: L10n.text("ui.settings"), symbol: "gearshape") { app.settingsPresented = true }
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 12)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Menu {
-                        Picker(L10n.text("queue.execution"), selection: $queue.execution) {
-                            ForEach(QueueExecution.allCases) { mode in Text(mode.title).tag(mode) }
-                        }.pickerStyle(.inline).labelsHidden()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Label(queue.execution.title, systemImage: "slider.horizontal.3")
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                        }
-                    }.capsuleMenu().accessibilityLabel(L10n.text("queue.executionValue", queue.execution.title))
+                    CapsulePicker(
+                        title: L10n.text("queue.execution"), selection: $queue.execution,
+                        values: QueueExecution.allCases, label: { $0.title }, symbol: "slider.horizontal.3")
                     Spacer()
                     Button {
                         showingQueueHelp.toggle()

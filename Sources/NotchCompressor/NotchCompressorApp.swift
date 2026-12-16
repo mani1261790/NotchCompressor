@@ -32,7 +32,7 @@ final class AppState: ObservableObject {
         for task in tasks { await task.value }
     }
     private var window: NSWindow?
-    private var settingsWindow: NSWindow?
+    private(set) var settingsWindow: NSWindow?
 
     private init() {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -81,16 +81,28 @@ final class AppState: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func receiveFiles(_ urls: [URL], mode: CompressionMode) {
+    func receiveFiles(
+        _ urls: [URL], mode: CompressionMode, pending: PendingDrop? = nil,
+        onDecision: (@MainActor (Bool) -> Void)? = nil
+    ) {
         guard acceptingImports else { return }
         let settings = queue.settings
         let previous = importTask
         let importID = UUID()
         importingCount += urls.count
         importTask = Task { [weak self] in
+            var proceed = true
+            if let pending {
+                proceed = await pending.waitForDecision()
+                onDecision?(proceed)
+            }
             await previous?.value
             guard let self else { return }
             defer { importingCount -= urls.count; importTasks.removeValue(forKey: importID) }
+            guard proceed, acceptingImports, !Task.isCancelled else { return }
+            if pending != nil, (try? Toolchain.discover(directory: settings.toolsDirectory)) == nil {
+                presentQueue(settings: true)
+            }
             do {
                 let batch = try await InputBatch.inspect(
                     urls, mode: mode, toolsDirectory: settings.toolsDirectory, enabledKinds: [.video, .image, .audio]
@@ -116,19 +128,52 @@ final class AppState: ObservableObject {
         importTasks[importID] = importTask
     }
 
-    func chooseVideos(mode: CompressionMode) {
+    func chooseFiles() {
+        guard let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
-        panel.title = L10n.text("app.choose", mode.selectionTitle)
+        let options = FileSelectionOptions()
+        panel.delegate = options
+        panel.title = L10n.text("app.choose")
+        panel.prompt = L10n.text("queue.add")
         panel.allowedContentTypes = ["mov", "mp4", "m4v", "jpg", "jpeg", "png", "m4a"].compactMap {
             UTType(filenameExtension: $0)
         }
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        guard panel.runModal() == .OK else { return }
-        receiveFiles(panel.urls, mode: mode)
-        if (try? Toolchain.discover(directory: queue.settings.toolsDirectory)) == nil { settingsPresented = true }
+        panel.beginSheetModal(for: window) { [weak self, options] response in
+            guard let self, response == .OK, !panel.urls.isEmpty else { return }
+            let content = NotchDropContent(urls: panel.urls)
+            let mode = content == .video ? options.videoMode : content.singleMode
+            self.receiveFiles(panel.urls, mode: mode)
+            if (try? Toolchain.discover(directory: self.queue.settings.toolsDirectory)) == nil {
+                self.settingsPresented = true
+            }
+        }
+    }
+}
+
+@MainActor
+private final class FileSelectionOptions: NSObject, NSOpenSavePanelDelegate {
+    private let modes = CompressionMode.allCases
+    private lazy var control: NSSegmentedControl = {
+        let picker = NSSegmentedControl(labels: modes.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+        picker.setAccessibilityLabel(L10n.text("settings.target"))
+        picker.selectedSegment = modes.firstIndex(of: .both) ?? 0
+        picker.sizeToFit()
+        return picker
+    }()
+
+    var videoMode: CompressionMode {
+        modes.indices.contains(control.selectedSegment) ? modes[control.selectedSegment] : .both
     }
 
+    func panelSelectionDidChange(_ sender: Any?) {
+        guard let panel = sender as? NSOpenPanel else { return }
+        let videoOnly = NotchDropContent(urls: panel.urls) == .video
+        guard videoOnly != (panel.accessoryView != nil) else { return }
+        panel.accessoryView = videoOnly ? control : nil
+        if videoOnly { panel.isAccessoryViewDisclosed = true }
+    }
 }
 
 @main
@@ -248,31 +293,96 @@ struct DropPanel: View {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: presentation.topInset)
                         ZStack {
-                            if presentation.receivedFiles {
-                                VStack(spacing: 10) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 30, weight: .medium)).foregroundStyle(.blue)
-                                    Text(L10n.text("notch.received")).font(.callout.weight(.medium))
-                                }
-                                .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.92)))
+                            if presentation.receipt != nil {
+                                Color.clear
+                            } else if presentation.undone {
+                                Label(L10n.text("notch.undone"), systemImage: "arrow.uturn.backward")
                             } else if presentation.showingWidgets {
                                 NotchDashboardView(widgets: widgets)
                                     .disabled(!presentation.visible)
                                     .transition(.opacity)
                             } else {
-                                VStack(spacing: 12) {
+                                VStack(spacing: 5) {
+                                    Color.clear.frame(height: 14)
                                     HStack(spacing: 8) {
                                         ForEach(presentation.content.modes) { mode in
                                             DropZone(
                                                 mode: mode, content: presentation.content,
-                                                targeted: presentation.mode == mode, selection: selection)
+                                                targeted: presentation.mode == mode, selection: selection
+                                            )
+                                            .opacity(presentation.airDropOpen ? 0 : 1)
                                         }
                                     }
-                                    Text(L10n.text("notch.dropHint"))
-                                        .font(.caption2).foregroundStyle(.white.opacity(0.65))
-                                }.transition(.opacity)
+                                    Text(
+                                        presentation.airDropOpen
+                                            ? L10n.text("notch.backToCompression") : L10n.text("notch.dropHint")
+                                    )
+                                    .font(.caption2).foregroundStyle(.white.opacity(0.65))
+                                }
+                                .background {
+                                    if presentation.airDropOpen {
+                                        RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.09))
+                                    }
+                                }
+                                .transition(.opacity)
                             }
                         }.padding(14).frame(height: 148)
+                            .overlay(alignment: .top) {
+                                if let receipt = presentation.receipt {
+                                    GeometryReader { area in
+                                        Button {
+                                            receipt.pending.undo()
+                                        } label: {
+                                            ZStack {
+                                                Circle().fill(.white.opacity(0.16))
+                                                TimelineView(
+                                                    .animation(minimumInterval: 1.0 / 30, paused: reduceMotion)
+                                                ) { tick in
+                                                    let remaining = receipt.pending.deadline.timeIntervalSince(
+                                                        tick.date)
+                                                    Circle().trim(
+                                                        from: 0,
+                                                        to: reduceMotion
+                                                            ? 1
+                                                            : min(1, max(0, remaining / Double(PendingDrop.seconds)))
+                                                    )
+                                                    .stroke(.blue, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                                    .rotationEffect(.degrees(-90))
+                                                }
+                                                Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                            }.frame(width: 34, height: 34)
+                                                .frame(width: 48, height: 48).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(L10n.text("notch.undo"))
+                                        .accessibilityValue(receipt.title)
+                                        .help(L10n.text("notch.undo") + " — " + receipt.title)
+                                        .modifier(PointingHandCursor())
+                                        .disabled(!presentation.visible)
+                                        .position(
+                                            x: max(20, min(area.size.width - 20, receipt.position.x)),
+                                            y: max(20, min(area.size.height - 20, receipt.position.y))
+                                        )
+                                        .id(receipt.id)
+                                    }
+                                } else if !presentation.undone && !presentation.showingWidgets {
+                                    let open = presentation.airDropOpen
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "antenna.radiowaves.left.and.right")
+                                        Text(open ? L10n.text("notch.airDropOriginal") : "AirDrop ↑")
+                                    }
+                                    .font(open ? .headline : .caption)
+                                    .foregroundStyle(.white.opacity(open ? 1 : 0.7))
+                                    .frame(width: open ? 308 : 216, height: open ? 78 : 24)
+                                    .background(
+                                        presentation.airDropSelected ? Color.blue : Color(white: 0.14),
+                                        in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
+                                    )
+                                    .shadow(radius: open ? 8 : 0)
+                                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: open)
+                                }
+                            }
                             .opacity(presentation.visible ? 1 : 0)
                             .offset(y: reduceMotion || presentation.visible ? 0 : -8)
                             .scaleEffect(reduceMotion || presentation.visible ? 1 : 0.97, anchor: .top)
@@ -304,11 +414,14 @@ struct DropPanel: View {
             }
             .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.88), value: presentation.visible)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: presentation.showingWidgets)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: presentation.receivedFiles)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: presentation.undone)
             .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82), value: presentation.mode)
         }
         .clipped()
         .ignoresSafeArea()
+        .onPreferenceChange(ButtonFramesKey.self) { frames in
+            presentation.buttonFrames = frames
+        }
         .environment(\.colorScheme, .dark)
     }
 }
@@ -335,7 +448,7 @@ struct DropZone: View {
             .font(.system(size: 10))
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity).frame(height: 88)
+        .frame(maxWidth: .infinity).frame(height: 80)
         .background {
             RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.08))
             if targeted {

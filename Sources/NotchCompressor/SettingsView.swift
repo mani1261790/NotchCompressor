@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @ObservedObject private var notifications = TaskNotifications.shared
     @State private var message: String?
-    @State private var loginDetails: String?
+    @State private var hasBattery = Battery.read() != nil
     @State private var showingDiagnostics = false
     @ObservedObject private var widgets = NotchWidgetsController.shared
     @State private var category: SettingsCategory = .general
@@ -26,7 +26,6 @@ struct SettingsView: View {
                     navigationRow(.compression)
                     navigationRow(.images)
                     navigationRow(.audio)
-                    navigationRow(.saving)
                 }
                 Section {
                     navigationRow(.updates)
@@ -41,19 +40,10 @@ struct SettingsView: View {
 
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    Image(systemName: category.symbol)
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(.blue)
-                        .frame(width: 48, height: 48)
-                        .background(.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.text(category.rawValue)).font(.title2.weight(.semibold))
-                        Text(category.summary).font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L10n.text(category.rawValue)).font(.title2.weight(.semibold))
                     Spacer(minLength: 0)
                     SettingsHelpButton(title: L10n.text(category.rawValue)) { settingsHelp }
-                }.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 8)
+                }.padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8)
                 settingsForm
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -64,8 +54,19 @@ struct SettingsView: View {
             loginStatus = SMAppService.mainApp.status; await notifications.refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            hasBattery = Battery.read() != nil
             loginStatus = SMAppService.mainApp.status
             Task { await notifications.refresh() }
+        }
+        .alert(
+            L10n.text("ui.settings"),
+            isPresented: Binding(
+                get: { message != nil }, set: { if !$0 { message = nil } }
+            )
+        ) {
+            Button("OK") { message = nil }
+        } message: {
+            Text(message ?? "")
         }
         .sheet(isPresented: $showingDiagnostics) { DiagnosticsView(queue: queue) }
     }
@@ -78,30 +79,14 @@ struct SettingsView: View {
 
     private var settingsForm: some View {
         Form {
+            if let content = category.dropContent {
+                Section { DropSettingsPreview(content: content).id(content) }
+            }
             if category == .compression {
                 Section {
                     GlassMenuPicker(
                         title: L10n.text("settings.quality"), selection: $queue.settings.quality,
                         values: CompressionQuality.allCases, label: { $0.title })
-                    Text(queue.settings.quality.explanation)
-                        .font(.callout)
-
-                    if queue.settings.quality != .custom {
-                        LabeledContent {
-                            Text(queue.settings.quality.videoBudgetDescription)
-                        } label: {
-                            Label(L10n.text("settings.video"), systemImage: "video")
-                        }
-                        LabeledContent {
-                            Text(
-                                L10n.text(
-                                    "settings.audioTarget", L10n.integer(queue.settings.quality.audioBitrate / 1000)
-                                ))
-                        } label: {
-                            Label(L10n.text("settings.audio"), systemImage: "waveform")
-                        }
-
-                    }
                     if queue.settings.quality == .custom {
                         VStack(alignment: .leading, spacing: 8) {
                             LabeledContent(
@@ -137,8 +122,6 @@ struct SettingsView: View {
                         }
                     }
 
-                } header: {
-                    Label(L10n.text("settings.compression"), systemImage: "slider.horizontal.3")
                 }
                 Section {
                     GlassMenuPicker(
@@ -155,8 +138,6 @@ struct SettingsView: View {
                             set: { queue.settings.videoEncodingSpeed = $0 }),
                         values: VideoEncodingSpeed.allCases, label: { $0.title })
 
-                } header: {
-                    Label(L10n.text("settings.speed"), systemImage: "speedometer")
                 }
             }
             if category == .images {
@@ -188,18 +169,6 @@ struct SettingsView: View {
                 } header: {
                     Text("JPEG")
                 }
-                Section {
-                    Text(L10n.text("image.pngLossless")).font(.callout)
-                } header: {
-                    Text("PNG")
-                }
-                Section {
-                    Label(L10n.text("image.preserveSummary"), systemImage: "checkmark.shield")
-                        .font(.callout)
-
-                } header: {
-                    Label(L10n.text("media.image"), systemImage: "photo")
-                }
             }
             if category == .audio {
                 Section {
@@ -224,239 +193,132 @@ struct SettingsView: View {
                         value: String(
                             format: "%.2f MB", locale: L10n.locale,
                             Double(queue.settings.effectiveStandaloneAudioKbps) * 60 / 8000))
-                } header: {
-                    Label(L10n.text("audio.bitrate"), systemImage: "waveform")
-                }
-                Section {
-                    Text(L10n.text("audio.preserveSummary")).font(.callout)
-                } header: {
-                    Label(L10n.text("audio.files"), systemImage: "waveform")
-                }
-            }
-            if category == .saving {
-                Section {
-                    LabeledContent(L10n.text("settings.left"), value: L10n.text("settings.videoCopyAudio"))
-                    LabeledContent(L10n.text("settings.center"), value: L10n.text("settings.compressBoth"))
-                    LabeledContent(L10n.text("settings.right"), value: L10n.text("settings.audioCopyVideo"))
-                    Text(L10n.text("settings.targetHint"))
-                        .font(.caption).foregroundStyle(.secondary)
-                } header: {
-                    Label(L10n.text("settings.target"), systemImage: "square.split.2x1")
-                }
-                Section {
-                    LabeledContent(L10n.text("settings.video"), value: L10n.text("settings.hevc"))
-                    Text(L10n.text("settings.resolution"))
-                        .font(.caption).foregroundStyle(.secondary)
-                    LabeledContent(L10n.text("settings.audio"), value: L10n.text("settings.aac"))
-                    Text(
-                        L10n.text("settings.lossy")
-                    )
-                    .font(.caption).foregroundStyle(.secondary)
-                    Text(L10n.text("settings.preserve"))
-                        .font(.caption).foregroundStyle(.secondary)
-                } header: {
-                    Label(L10n.text("settings.codecs"), systemImage: "arrow.triangle.2.circlepath")
                 }
             }
             if category == .notch {
                 Section {
-                    GlassMenuPicker(
-                        title: L10n.text("widgets.clock"), selection: $widgets.clockDisplay,
-                        values: NotchWidgetDisplay.allCases, label: { $0.title })
-                    GlassMenuPicker(
-                        title: L10n.text("widgets.music"), selection: $widgets.musicDisplay,
-                        values: NotchWidgetDisplay.allCases, label: { $0.title })
-                    Toggle(L10n.text("widgets.idleBackground"), isOn: $widgets.showIdleBackground).toggleStyle(.switch)
-                        .disabled(!widgets.showClock && !widgets.showMusic)
-                    if widgets.showMusic {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label(
-                                widgets.connection.title,
-                                systemImage: widgets.connection.connected
-                                    ? "checkmark.circle.fill"
-                                    : widgets.connection == .checking ? "arrow.triangle.2.circlepath" : "music.note"
-                            )
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(widgets.connection.connected ? Color.green : Color.primary)
-                            if widgets.connection.connected {
-                                Text(L10n.text("music.connectedHint")).font(.caption).foregroundStyle(.secondary)
-                                if let track = widgets.track {
-                                    Text([track.title, track.artist].filter { !$0.isEmpty }.joined(separator: " — "))
-                                        .font(.callout).lineLimit(2)
-                                }
-                            }
-                            if widgets.connection == .denied {
-                                Text(
-                                    L10n.text(
-                                        "music.permissionSteps",
-                                        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
-                                            ?? "NotchCompressor")
-                                )
-                                .font(.caption).foregroundStyle(.secondary)
-                                SettingsActionRow(
-                                    title: L10n.text("music.openPermissions"), symbol: "lock.shield",
-                                    destinationSymbol: "arrow.up.forward"
-                                ) {
-                                    widgets.openMusicPermissionSettings()
-                                }
-                            } else if widgets.connection == .closed || widgets.connection == .ready {
-                                SettingsActionRow(
-                                    title: L10n.text("music.openApp"), symbol: "music.note",
-                                    destinationSymbol: "arrow.up.forward"
-                                ) {
-                                    widgets.openMusic()
-                                }
-                            }
-                            if widgets.connecting {
-                                HStack {
-                                    ProgressView().controlSize(.small)
-                                    Text(L10n.text("music.checking")).font(.caption)
-                                }
-                            } else if widgets.connection == .permissionNeeded {
-                                SettingsActionRow(
-                                    title: L10n.text("music.allow"), symbol: "hand.raised",
-                                    destinationSymbol: "chevron.right"
-                                ) {
-                                    widgets.connect()
-                                }
-                            }
-                        }.padding(.vertical, 4)
+                    NotchSettingsPreview(widgets: widgets)
+                    Toggle(L10n.text("widgets.expandOnHover"), isOn: $widgets.expandOnHover)
+                    Toggle(L10n.text("widgets.idleBackground"), isOn: $widgets.showIdleBackground)
+                        .disabled(!widgets.hasDashboard)
+                }
+                Section {
+                    displayPicker("widgets.clock", $widgets.clockDisplay)
+                    if hasBattery || widgets.battery != nil {
+                        displayPicker("widgets.battery", $widgets.batteryDisplay)
                     }
-                } header: {
-                    Label(L10n.text("widgets.title"), systemImage: "menubar.rectangle")
+                    displayPicker("widgets.music", $widgets.musicDisplay)
+                    if widgets.showMusic {
+                        MusicSourcePicker(widgets: widgets)
+                    }
                 }
             }
             if category == .general {
                 Section {
-                    KeyboardShortcuts.Recorder(L10n.text("app.openQueue"), name: .showCompressionQueue)
-                } header: {
-                    Label(L10n.text("settings.shortcut"), systemImage: "keyboard")
-                }
-                Section {
                     Toggle(
                         L10n.text("settings.login"),
                         isOn: Binding(
-                            get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: updateLogin)
-                    )
-                    .toggleStyle(.switch)
+                            get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: updateLogin))
                     if loginStatus == .requiresApproval {
-                        Label(L10n.text("settings.approval"), systemImage: "exclamationmark.circle")
-                            .font(.callout)
-                        SettingsActionRow(
-                            title: L10n.text("settings.loginItems"), symbol: "person.crop.circle",
-                            destinationSymbol: "arrow.up.forward"
-                        ) {
+                        Button(L10n.text("settings.loginItems")) {
                             SMAppService.openSystemSettingsLoginItems()
-                        }
-                    }
-                    if let message { Text(message).font(.callout).foregroundStyle(.orange) }
-                    if let loginDetails {
-                        DisclosureGroup(L10n.text("details.technical")) {
-                            Text(loginDetails).font(.caption).textSelection(.enabled)
-                        }
-                    }
-                } header: {
-                    Label(L10n.text("settings.startup"), systemImage: "power")
-                }
-                Section {
-                    Toggle(
-                        L10n.text("settings.notify"),
-                        isOn: Binding(
-                            get: { notifications.enabled },
-                            set: { value in Task { await notifications.setEnabled(value) } })
-                    )
-                    .toggleStyle(.switch).disabled(notifications.changing)
-                    if !notifications.status.isEmpty,
-                        notifications.status != L10n.text("notify.enabled"),
-                        notifications.status != L10n.text("notify.disabled")
-                    {
-                        Label(
-                            notifications.status,
-                            systemImage: notifications.authorization == .denied ? "bell.slash" : "bell.badge"
-                        )
-                        .font(.callout)
+                        }.capsuleControl().help(L10n.text("settings.approval"))
                     }
                     if notifications.authorization == .denied {
-                        Text(
-                            L10n.text(
-                                "notify.settingsSteps",
-                                Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "NotchCompressor"
-                            )
-                        )
-                        .font(.callout).textSelection(.enabled)
-                        SettingsActionRow(
-                            title: L10n.text("notify.openSettings"), symbol: "bell",
-                            destinationSymbol: "arrow.up.forward"
-                        ) {
-                            notifications.openSettings()
+                        LabeledContent(L10n.text("settings.notifications")) {
+                            Button(L10n.text("notify.openSettings")) { notifications.openSettings() }.capsuleControl()
                         }
+                    } else {
+                        Toggle(
+                            L10n.text("settings.notify"),
+                            isOn: Binding(
+                                get: { notifications.enabled },
+                                set: { value in
+                                    Task {
+                                        await notifications.setEnabled(value)
+                                        if notifications.status == L10n.text("notify.setupError") {
+                                            message = notifications.status
+                                        }
+                                    }
+                                })
+                        ).disabled(notifications.changing)
                     }
-                } header: {
-                    Label(L10n.text("settings.notifications"), systemImage: "bell")
                 }
-            }
-            if category == .saving {
+                Section {
+                    KeyboardShortcuts.Recorder(L10n.text("app.openQueue"), name: .showCompressionQueue)
+                }
                 Section {
                     Label(L10n.text("app.replace"), systemImage: "checkmark.shield")
-                    Text(L10n.text("settings.saveHint"))
-                        .font(.callout).foregroundStyle(.secondary)
+                    Label(L10n.text("settings.originalGone"), systemImage: "exclamationmark.triangle")
                 } header: {
                     Text(L10n.text("settings.save"))
                 }
             }
             if category == .updates {
                 Section {
+                    VStack(spacing: 12) {
+                        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
+                        VStack(spacing: 4) {
+                            Text("NotchCompressor").font(.title2.bold())
+                            Text(
+                                Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                                    ?? L10n.text("app.development")
+                            )
+                            .foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        Button {
+                            if !updates.canCheck, let details = updates.technicalDetails {
+                                message = details
+                            } else {
+                                updates.check()
+                            }
+                        } label: {
+                            Label(L10n.text("settings.check"), systemImage: "arrow.clockwise")
+                                .padding(.horizontal, 6)
+                        }.controlSize(.large).capsuleControl(prominent: true)
+                            .disabled((!updates.canCheck && updates.technicalDetails == nil) || queue.isBusy)
+                            .help(L10n.text(queue.isBusy ? "update.busy" : "settings.check"))
+                        if let status = updates.status, updates.technicalDetails == nil {
+                            Text(status).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.frame(maxWidth: .infinity).padding(.vertical, 12)
                     Toggle(
                         L10n.text("settings.autoUpdate"),
                         isOn: Binding(
-                            get: { updates.automaticallyChecks }, set: { updates.automaticallyChecks = $0 })
-                    )
-                    .toggleStyle(.switch)
-                    SettingsActionRow(
-                        title: L10n.text("app.checkUpdates"), symbol: "arrow.clockwise",
-                        destinationSymbol: "arrow.clockwise"
-                    ) { updates.check() }
-                    .disabled(!updates.canCheck || queue.isBusy)
-                    Text(L10n.text("settings.updateHint"))
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let status = updates.status { Text(status).font(.caption).foregroundStyle(.secondary) }
-                    if let details = updates.technicalDetails {
-                        DisclosureGroup(L10n.text("details.technical")) {
-                            Text(details).font(.caption).textSelection(.enabled)
-                        }
-                    }
-                } header: {
-                    Label(L10n.text("settings.updates"), systemImage: "arrow.down.circle")
+                            get: { updates.automaticallyChecks }, set: { updates.automaticallyChecks = $0 }))
                 }
                 Section {
-                    SettingsActionRow(
-                        title: L10n.text("settings.diagnostics"), symbol: "stethoscope",
-                        detail: L10n.text("settings.supportHint")
-                    ) { showingDiagnostics = true }
-                } header: {
-                    Text(L10n.text("settings.support"))
-                }
-                Section {
-                    LabeledContent(
-                        L10n.text("settings.version"),
-                        value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                            ?? L10n.text("app.development"))
-                    Text("NotchCompressor · Apache 2.0\nFFmpeg 9.0.1 · LGPL 2.1 or later\nSparkle 2.10.1 · MIT")
-                        .font(.caption).foregroundStyle(.secondary)
-                    SettingsActionRow(
-                        title: L10n.text("settings.licenses"), symbol: "doc.text",
-                        destinationSymbol: "arrow.up.forward"
-                    ) {
-                        if let url = Bundle.main.resourceURL?.appendingPathComponent("Licenses") {
-                            NSWorkspace.shared.open(url)
+                    HStack {
+                        Button {
+                            showingDiagnostics = true
+                        } label: {
+                            Label(L10n.text("settings.diagnostics"), systemImage: "stethoscope")
+                        }.help(L10n.text("settings.supportHint"))
+                        Spacer()
+                        Button {
+                            if let url = Bundle.main.resourceURL?.appendingPathComponent("Licenses"),
+                                !NSWorkspace.shared.open(url)
+                            {
+                                message = L10n.text("settings.licenseError")
+                            }
+                        } label: {
+                            Label(L10n.text("settings.licenses"), systemImage: "arrow.up.forward")
                         }
-                    }
-                } header: {
-                    Text(L10n.text("settings.about"))
+                    }.capsuleControl().controlSize(.large)
                 }
             }
-        }.formStyle(.grouped)
+        }.formStyle(.grouped).toggleStyle(.switch)
             .id(category)
+    }
+
+    private func displayPicker(_ key: String, _ selection: Binding<NotchWidgetDisplay>) -> some View {
+        LabeledContent(L10n.text(key)) {
+            Picker(L10n.text(key), selection: selection) {
+                ForEach(NotchWidgetDisplay.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 300)
+        }
     }
 
     @ViewBuilder private var settingsHelp: some View {
@@ -466,6 +328,12 @@ struct SettingsView: View {
                 "settings.quality",
                 [
                     queue.settings.quality.explanation,
+                    queue.settings.quality.videoBudgetDescription,
+                    L10n.text(
+                        "settings.audioTarget",
+                        L10n.integer(
+                            queue.settings.quality == .custom
+                                ? queue.settings.effectiveAudioKbps : queue.settings.quality.audioBitrate / 1000)),
                     L10n.text("settings.modeScope"), L10n.text("settings.nextOnly"),
                 ])
             helpTopic(
@@ -477,17 +345,27 @@ struct SettingsView: View {
                 ])
             helpTopic("settings.fps", [L10n.text("settings.fpsHint")])
             helpTopic("settings.videoSpeed", [L10n.text("settings.speedHint"), L10n.text("settings.speedScope")])
+            helpTopic("settings.target", [L10n.text("settings.targetHint")])
+            helpTopic(
+                "settings.codecs",
+                ["settings.hevc", "settings.resolution", "settings.aac", "settings.lossy", "settings.preserve"].map {
+                    L10n.text($0)
+                })
         case .images:
             helpTopic("image.jpegQualityLabel", [L10n.text("image.qualityHint")])
             Text(L10n.text("image.pngExplanation"))
+            Text(L10n.text("image.preserveSummary"))
         case .audio:
             helpTopic("audio.bitrate", [L10n.text("audio.bitrateHint")])
             Text(L10n.text("audio.estimateHint"))
-        case .notch: Text(L10n.text("widgets.displayHint"))
+            Text(L10n.text("audio.preserveSummary"))
+        case .notch:
+            Text(L10n.text("widgets.displayHint"))
+            Text(L10n.text("music.startHint"))
         case .general:
             helpTopic("settings.startup", [L10n.text("settings.loginHint")])
             helpTopic("settings.shortcut", [L10n.text("settings.shortcutHint")])
-        case .saving: Text(L10n.text("settings.saveHint"))
+            helpTopic("settings.save", [L10n.text("settings.saveHint")])
         case .updates: Text(L10n.text("settings.updateHint"))
         }
     }
@@ -504,11 +382,9 @@ struct SettingsView: View {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginStatus = SMAppService.mainApp.status
             message = nil
-            loginDetails = nil
         } catch {
             loginStatus = SMAppService.mainApp.status
-            message = L10n.text("settings.loginError")
-            loginDetails = error.localizedDescription
+            message = L10n.text("settings.loginError") + "\n" + error.localizedDescription
         }
     }
 }
@@ -519,9 +395,16 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     case compression = "settings.video"
     case images = "media.image"
     case audio = "media.audio"
-    case saving = "settings.savingBehavior"
     case updates = "settings.updates"
     var id: Self { self }
+    var dropContent: NotchDropContent? {
+        switch self {
+        case .compression: .video
+        case .images: .image
+        case .audio: .audio
+        case .general, .notch, .updates: nil
+        }
+    }
     var symbol: String {
         switch self {
         case .general: "gearshape"
@@ -529,21 +412,10 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .compression: "video"
         case .images: "photo"
         case .audio: "waveform"
-        case .saving: "checkmark.shield"
         case .updates: "arrow.down.circle"
         }
     }
-    var summary: String {
-        switch self {
-        case .general: L10n.text("settings.summary.general")
-        case .notch: L10n.text("settings.summary.notch")
-        case .compression: L10n.text("settings.summary.video")
-        case .images: L10n.text("settings.summary.images")
-        case .audio: L10n.text("settings.summary.audio")
-        case .saving: L10n.text("settings.summary.saving")
-        case .updates: L10n.text("settings.summary.updates")
-        }
-    }
+
 }
 
 private struct SettingsSidebarSurface: ViewModifier {

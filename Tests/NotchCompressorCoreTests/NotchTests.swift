@@ -3,6 +3,21 @@ import XCTest
 @testable import NotchCompressorCore
 
 final class NotchTests: XCTestCase {
+    func testSingleItemPlaybackNavigation() {
+        let ids = ["a", "", "b"]
+        var history = MusicHistory()
+        history.observe("a")
+        XCTAssertEqual(history.destination(ids: ids, current: "a", forward: true), 2)
+        XCTAssertNil(history.destination(ids: ["a"], current: "a", forward: true))
+        XCTAssertNil(history.destination(ids: ids, current: "a", forward: false))
+        history.observe("b")
+        history.observe("b")
+        XCTAssertEqual(history.destination(ids: ids, current: "b", forward: false), 0)
+        history.observe("a")
+        XCTAssertEqual(history.destination(ids: ["b", "a", "c"], current: "a", forward: true), 0)
+        XCTAssertNil(history.destination(ids: ids, current: "b", forward: true))
+    }
+
     func testPersistentWidgetsWithoutCameraStayAtNotchWidth() {
         for screen in [
             CGRect(x: 0, y: 0, width: 1920, height: 1080),
@@ -261,4 +276,60 @@ final class NotchTests: XCTestCase {
         XCTAssertFalse(hover.expanded, "A file drag takes priority over information")
     }
 
+}
+
+extension NotchTests {
+    func testAirDropRequiresDwellAndReturnsToCompression() {
+        for inset: CGFloat in [0, 32, 48] {
+            var layer = LayeredDrop()
+            let geometry = NotchGeometry(screen: CGRect(x: -1440, y: 10, width: 1440, height: 900), topInset: inset)
+            func move(_ depth: CGFloat, _ time: TimeInterval) -> LayeredDrop.Target {
+                layer.update(point: CGPoint(x: 240, y: 148 - depth), geometry: geometry, now: time)
+            }
+            XCTAssertEqual(move(60, 0), .compress(.both))
+            XCTAssertEqual(move(10, 1), .none)
+            XCTAssertEqual(move(40, 1.1), .compress(.both))
+            XCTAssertEqual(move(10, 2), .none)
+            XCTAssertEqual(move(10, 2.3), .airDrop)
+            XCTAssertEqual(move(60, 2.4), .airDrop)
+            XCTAssertEqual(move(81, 2.5), .none)
+            XCTAssertEqual(move(94, 2.6), .compress(.both))
+            XCTAssertFalse(layer.open)
+            XCTAssertEqual(move(-1, 3), .none)
+        }
+    }
+    func testRandomStartAvoidsLastTrackAndHandlesEmptyLibrary() {
+        XCTAssertEqual(MusicStart.randomIndex(ids: ["A", "B", "A", ""], excluding: "A"), 1)
+        XCTAssertEqual(MusicStart.randomIndex(ids: ["A"], excluding: "A"), 0)
+        XCTAssertNil(MusicStart.randomIndex(ids: [], excluding: nil))
+    }
+}
+
+extension NotchTests {
+    @MainActor
+    func testUndoOnlyStopsSelectedDrop() async {
+        let first = PendingDrop()
+        let second = PendingDrop()
+        let waiting = Task { await second.waitForDecision() }
+        await Task.yield()
+        XCTAssertTrue(second.undo())
+        let cancelled = await waiting.value
+        XCTAssertFalse(cancelled)
+        let accepted = await first.waitForDecision(duration: .zero)
+        XCTAssertTrue(accepted)
+        XCTAssertFalse(first.undo())
+    }
+
+    @MainActor
+    func testUndoBeforeImportAndShutdownDoNotAdmitFiles() async {
+        let immediate = PendingDrop()
+        immediate.undo()
+        let proceed = await immediate.waitForDecision()
+        XCTAssertFalse(proceed)
+        let pending = PendingDrop()
+        let waiting = Task { await pending.waitForDecision() }
+        waiting.cancel()
+        let accepted = await waiting.value
+        XCTAssertFalse(accepted)
+    }
 }
