@@ -3,10 +3,23 @@ import OSLog
 import SwiftUI
 import NotchCompressorCore
 
+struct DropReceipt: Identifiable {
+    let id = UUID()
+    let start = Date()
+    let screen: NSScreen?
+    let pending: PendingDrop
+    let title: String
+    let position: CGPoint
+}
+
 @MainActor
 final class DropPresentation: ObservableObject {
+    var buttonFrames: [CGRect] = []
     @Published var content = NotchDropContent.automatic
-    @Published var receivedFiles = false
+    @Published var receipt: DropReceipt?
+    @Published var undone = false
+    @Published var airDropOpen = false
+    @Published var airDropSelected = false
     @Published var mode: CompressionMode?
     @Published var topInset: CGFloat = 0
     @Published var visible = false
@@ -20,11 +33,26 @@ final class DropPresentation: ObservableObject {
 
 @MainActor
 private final class DropHostingView: NSHostingView<DropPanel> {
+    private var dropLayer = LayeredDrop()
+    private var target = LayeredDrop.Target.none
+    private var prepared = LayeredDrop.Target.none
+    func resetDrop() {
+        dropLayer = LayeredDrop()
+        target = .none
+        prepared = .none
+        if presentation.airDropOpen { presentation.airDropOpen = false }
+        if presentation.airDropSelected { presentation.airDropSelected = false }
+        if presentation.mode != nil { presentation.mode = nil }
+    }
+    override func wantsPeriodicDraggingUpdates() -> Bool { true }
     var geometry: NotchGeometry?
     var canvasFrame = CGRect.zero
     let presentation: DropPresentation
     var onEnd: (() -> Void)?
-    var onAccepted: (() -> Void)?
+    var onAccepted: (([URL], CompressionMode, CGPoint) -> Void)?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        presentation.showingWidgets || presentation.receipt != nil || super.acceptsFirstMouse(for: event)
+    }
     var onFileEntered: (() -> Void)?
     var onFileExited: (() -> Void)?
     required init(rootView: DropPanel) {
@@ -37,31 +65,57 @@ private final class DropHostingView: NSHostingView<DropPanel> {
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { update(sender) }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { update(sender) }
-    override func draggingExited(_ sender: NSDraggingInfo?) { presentation.mode = nil; onFileExited?() }
-    override func draggingEnded(_ sender: NSDraggingInfo) { presentation.mode = nil; onEnd?() }
-    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { update(sender) == .copy }
+    override func draggingExited(_ sender: NSDraggingInfo?) { resetDrop(); onFileExited?() }
+    override func draggingEnded(_ sender: NSDraggingInfo) { resetDrop(); onEnd?() }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        var check = dropLayer
+        guard resolve(sender, dropLayer: &check) == target, target != .none else { return false }
+        prepared = target
+        return true
+    }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        updateContent(sender.draggingPasteboard)
-        guard let mode = selectedMode(sender),
+        let action = prepared
+        resetDrop()
+        guard
             let urls = sender.draggingPasteboard.readObjects(
                 forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty
         else { return false }
-        AppState.shared.receiveFiles(urls, mode: mode)
-        if (try? Toolchain.discover(directory: AppState.shared.queue.settings.toolsDirectory)) == nil {
-            AppState.shared.presentQueue(settings: true)
+        switch action {
+        case .none: return false
+        case .airDrop:
+            guard let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: urls) else {
+                return false
+            }
+            onEnd?()
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                service.perform(withItems: urls)
+            }
+            return true
+        case .compress(let mode):
+            guard let onAccepted, let geometry, let point = panelPoint(sender) else { return false }
+            // SwiftUI positions the button relative to the area below the camera.
+            onAccepted(urls, mode, CGPoint(x: point.x, y: geometry.panel.height - geometry.topInset - point.y))
         }
-        onAccepted?()
         return true
     }
-    private func selectedMode(_ sender: NSDraggingInfo) -> CompressionMode? {
+    private func panelPoint(_ sender: NSDraggingInfo) -> CGPoint? {
         let point = convert(sender.draggingLocation, from: nil)
         // NSHostingView is flipped; the geometry contract uses a bottom-left origin.
         let local = CGPoint(x: point.x, y: isFlipped ? bounds.height - point.y : point.y)
         guard let geometry else { return nil }
-        let dropPoint = CGPoint(
+        return CGPoint(
             x: local.x + canvasFrame.minX - geometry.panel.minX,
             y: local.y + canvasFrame.minY - geometry.panel.minY)
-        return presentation.content.mode(for: geometry.mode(at: dropPoint))
+    }
+    private func resolve(_ sender: NSDraggingInfo, dropLayer: inout LayeredDrop) -> LayeredDrop.Target {
+        guard let geometry, let dropPoint = panelPoint(sender) else { return .none }
+        let destination = dropLayer.update(
+            point: dropPoint, geometry: geometry, now: ProcessInfo.processInfo.systemUptime)
+        if case .compress(let mode) = destination {
+            return .compress(presentation.content.mode(for: mode) ?? mode)
+        }
+        return destination
     }
     func updateContent(_ pasteboard: NSPasteboard) {
         // Providers can populate URLs lazily without a new changeCount. That
@@ -78,14 +132,23 @@ private final class DropHostingView: NSHostingView<DropPanel> {
         guard
             sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
         else {
-            presentation.mode = nil
+            resetDrop()
             return []
         }
         updateContent(sender.draggingPasteboard)
         onFileEntered?()
-        presentation.mode = selectedMode(sender)
-        return presentation.mode == nil ? [] : .copy
+        var next = dropLayer
+        target = resolve(sender, dropLayer: &next)
+        dropLayer = next
+        presentation.airDropOpen = dropLayer.open
+        presentation.airDropSelected = target == .airDrop
+        if case .compress(let mode) = target { presentation.mode = mode } else { presentation.mode = nil }
+        return target == .none ? [] : .copy
     }
+}
+
+private final class NotchPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
 }
 
 @MainActor
@@ -98,7 +161,8 @@ final class NotchPanelController {
     private let host: DropHostingView
     private var timer: Timer?
     private var collapseTask: Task<Void, Never>?
-    private var receiptTask: Task<Void, Never>?
+    private var pendingReceipts: [DropReceipt] = []
+    private var feedbackTask: Task<Void, Never>?
     private let widgets = NotchWidgetsController.shared
     private var nativeDrop = NativeDropSession()
     private var hover = NotchHoverState()
@@ -112,7 +176,7 @@ final class NotchPanelController {
             initialScreen.map {
                 NotchGeometry(screen: $0.frame, topInset: $0.safeAreaInsets.top).panel
             } ?? CGRect(x: 0, y: 0, width: 480, height: 148)
-        panel = NSPanel(
+        panel = NotchPanel(
             contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         host = DropHostingView(rootView: DropPanel(presentation: presentation))
         host.sizingOptions = []
@@ -126,24 +190,26 @@ final class NotchPanelController {
         panel.isMovable = false
         panel.isMovableByWindowBackground = false
         panel.isReleasedWhenClosed = false
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.acceptsMouseMovedEvents = true
         panel.contentView = host
         host.onEnd = { [weak self] in
             guard let self else { return }
             nativeDrop.ended(); drag.end()
-            if receiptTask == nil { collapse() }
+            if presentation.receipt == nil && !presentation.undone { collapse() }
         }
-        host.onAccepted = { [weak self] in
+        host.onAccepted = { [weak self] urls, mode, position in
             guard let self else { return }
             nativeDrop.ended(); drag.end()
-            presentation.mode = nil
-            presentation.receivedFiles = true
-            panel.ignoresMouseEvents = true
-            receiptTask?.cancel()
-            receiptTask = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(550)) } catch { return }
-                guard let self else { return }
-                receiptTask = nil
-                collapse()
+            let receipt = DropReceipt(
+                screen: panel.screen, pending: PendingDrop(),
+                title: urls.count == 1 ? urls[0].lastPathComponent : L10n.text("notch.files", L10n.integer(urls.count)),
+                position: position)
+            pendingReceipts.append(receipt)
+            presentation.receipt = receipt
+            panel.ignoresMouseEvents = false
+            AppState.shared.receiveFiles(urls, mode: mode, pending: receipt.pending) { [weak self] proceed in
+                self?.finishReceipt(receipt, proceed: proceed)
             }
         }
         host.onFileExited = { [weak self] in self?.nativeDrop.ended() }
@@ -199,10 +265,54 @@ final class NotchPanelController {
         log.notice("Panel state: \(phase, privacy: .public)")
     }
 
+    private func finishReceipt(_ receipt: DropReceipt, proceed: Bool) {
+        pendingReceipts.removeAll { $0.id == receipt.id }
+        guard presentation.receipt?.id == receipt.id else { return }
+        if let previous = pendingReceipts.last {
+            if let screen = previous.screen, NSScreen.screens.contains(screen) { expand(on: screen) }
+            presentation.receipt = previous
+            return
+        }
+        if proceed { collapse(); return }
+        presentation.receipt = nil
+        presentation.undone = true
+        panel.ignoresMouseEvents = true
+        feedbackTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            self?.collapse()
+        }
+    }
+
+    private var buttonHovered = false
+
+    private func showButtonCursor() {
+        // An inactive app can change NSCursor.current without changing the displayed cursor.
+        // Request key status once per entry, only for this nonactivating panel.
+        if !buttonHovered {
+            buttonHovered = true
+            if !NSApp.isActive { panel.makeKey() }
+        }
+        let hand = NSCursor.pointingHand
+        if NSCursor.current == hand {
+            guard let shown = NSCursor.currentSystem, shown.hotSpot != hand.hotSpot else { return }
+            // AppKit cached our last set() while the previous app still owned the cursor.
+            NSCursor.arrow.set()
+        }
+        hand.set()
+    }
+
+    private func releaseButtonCursor() {
+        guard buttonHovered else { return }
+        buttonHovered = false
+        if NSCursor.current == .pointingHand { NSCursor.arrow.set() }
+        if panel.isKeyWindow { panel.resignKey() }
+    }
+
     private func collapse() {
         guard collapseTask == nil else { return }
+        releaseButtonCursor()
         panel.ignoresMouseEvents = true
-        if presentation.mode != nil { presentation.mode = nil }
+        host.resetDrop()
         if presentation.visible {
             // Set the true idle destination before starting the closing spring.
             if let screen = panel.screen { applyLayout(geometry(on: screen), on: screen) }
@@ -235,23 +345,14 @@ final class NotchPanelController {
     }
 
     private func applyLayout(_ geometry: NotchGeometry, on screen: NSScreen) {
-        let camera: CGRect?
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
-            right.minX > left.maxX
-        {
-            camera = CGRect(
-                x: left.maxX, y: screen.frame.maxY - geometry.topInset,
-                width: right.minX - left.maxX, height: geometry.topInset)
-        } else {
-            camera = nil
-        }
+        let camera = screen.cameraCutout
         let fallbackBelowCamera = geometry.topInset > 0 && camera == nil
         var safeFrame = screen.frame
         if fallbackBelowCamera { safeFrame.size.height -= geometry.topInset }
         let widgetsLayout = NotchWidgetGeometry(
             screen: safeFrame, topInset: fallbackBelowCamera ? 0 : geometry.topInset,
             notchWidth: geometry.collapsed.width,
-            preferredSideWidth: widgets.persistentMusic ? 160 : 120,
+            preferredSideWidth: widgets.preferredSideWidth,
             cameraRect: camera, cameraPadding: 8)
         let layout = NotchTransitionGeometry(
             expanded: geometry.panel,
@@ -277,8 +378,9 @@ final class NotchPanelController {
     private func expand(on screen: NSScreen, information: Bool = false) {
         let reversingCollapse = collapseTask != nil
         collapseTask?.cancel(); collapseTask = nil
-        receiptTask?.cancel(); receiptTask = nil
-        if presentation.receivedFiles { presentation.receivedFiles = false }
+        feedbackTask?.cancel(); feedbackTask = nil
+        if presentation.undone { presentation.undone = false }
+        if presentation.receipt != nil { presentation.receipt = nil }
         let geometry = geometry(on: screen)
         if (!presentation.visible && !reversingCollapse) || host.geometry?.panel != geometry.panel {
             prepareExpansionLayout(geometry, on: screen)
@@ -299,7 +401,16 @@ final class NotchPanelController {
             log.notice("Drag pasteboard changed; leftDown=\(leftDown), files=\(hasFiles)")
         }
         drag.update(changeCount: pasteboard.changeCount, leftButtonDown: leftDown, hasFiles: hasFiles)
-        if receiptTask != nil && !drag.active { return }
+        // The queue can reset the cursor without a new mouse-enter event.
+        let local = CGPoint(x: pointer.x - panel.frame.minX, y: panel.frame.maxY - pointer.y)
+        if presentation.visible && !panel.ignoresMouseEvents && !drag.active && panel.frame.contains(pointer)
+            && presentation.buttonFrames.contains(where: { $0.contains(local) })
+        {
+            if !leftDown { showButtonCursor() }
+        } else {
+            releaseButtonCursor()
+        }
+        if !drag.active && presentation.visible && (presentation.receipt != nil || presentation.undone) { return }
         // Do not resize away the drop target between mouse-up and performDragOperation.
         if nativeDrop.holdsPanelOpen(leftButtonDown: leftDown, now: ProcessInfo.processInfo.systemUptime) {
             trace("native destination"); return
@@ -313,9 +424,13 @@ final class NotchPanelController {
         let screen = screens[screenIndex]
         let geometry = geometry(on: screen)
         if !drag.active {
-            // Empty widgets must not create an information panel. Check this before
-            // preserving a mouse-down inside an already expanded widget panel.
-            guard widgets.showClock || widgets.showMusic else {
+            // A second drag may have temporarily covered the undo button.
+            if let receipt = pendingReceipts.last, let original = receipt.screen, NSScreen.screens.contains(original) {
+                expand(on: original)
+                presentation.receipt = receipt
+                return
+            }
+            guard widgets.expandOnHover, widgets.hasDashboard else {
                 hover.reset(); collapse(); return
             }
             // The hover exit grace period belongs to the original display.
@@ -350,5 +465,16 @@ final class NotchPanelController {
         }
         trace("expanded: file inside trigger")
         expand(on: screen)
+    }
+}
+
+extension NSScreen {
+    var cameraCutout: CGRect? {
+        guard safeAreaInsets.top > 0, let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea,
+            right.minX > left.maxX
+        else { return nil }
+        return CGRect(
+            x: left.maxX, y: frame.maxY - safeAreaInsets.top,
+            width: right.minX - left.maxX, height: safeAreaInsets.top)
     }
 }

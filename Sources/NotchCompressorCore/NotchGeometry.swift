@@ -98,3 +98,30 @@ public struct NotchTransitionGeometry {
             width: collapsed.width, height: collapsed.height)
     }
 }
+
+/// Coordinates are relative to the top of the usable area below the camera.
+public struct LayeredDrop {
+    public enum Target: Equatable {
+        case compress(CompressionMode), airDrop, none
+    }
+    public private(set) var open = false
+    private var entered: TimeInterval?
+    public init() {}
+    public mutating func update(point: CGPoint, geometry: NotchGeometry, now: TimeInterval) -> Target {
+        let depth = geometry.panel.height - geometry.topInset - point.y
+        let offset = abs(point.x - geometry.panel.width / 2)
+        guard let mode = geometry.mode(at: point) else { self = Self(); return .none }
+        if open {
+            if depth <= 78 && offset <= 154 { return .airDrop }
+            if depth < 88 && offset < 170 { return .none }
+            self = Self()
+        }
+        if depth <= 24 && offset <= 108 {
+            if entered == nil { entered = now }
+            if now - (entered ?? now) >= 0.22 { open = true; return .airDrop }
+            return .none
+        }
+        entered = nil
+        return .compress(mode)
+    }
+}

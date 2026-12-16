@@ -1,83 +1,46 @@
 import SwiftUI
 
-/// A full-width settings action, with its description inside the hit target.
-struct SettingsActionRow: View {
-    let title: String
-    let symbol: String
-    var detail: String? = nil
-    var destinationSymbol = "chevron.right"
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18))
-                    .foregroundStyle(.tint)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.callout.weight(.medium))
-                    if let detail {
-                        Text(detail).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
-                Image(systemName: destinationSymbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12).padding(.vertical, 10)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .modifier(SettingsActionRowStyle())
-        .modifier(PointingHandCursor())
+struct ButtonFramesKey: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
     }
 }
 
-private struct SettingsActionRowStyle: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.buttonStyle(.glass).buttonBorderShape(.roundedRectangle(radius: 12))
-        } else {
-            content.buttonStyle(.plain)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-}
-
-/// Keep cursor ownership balanced when a control is disabled or removed mid-hover.
 struct PointingHandCursor: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
-    @State private var ownsCursor = false
 
     func body(content: Content) -> some View {
-        content
-            .onContinuousHover { phase in
-                switch phase {
-                case .active where isEnabled:
-                    if !ownsCursor {
-                        NSCursor.pointingHand.push()
-                        ownsCursor = true
-                    } else {
-                        NSCursor.pointingHand.set()
-                    }
-                default:
-                    releaseCursor()
+        cursor(content).background {
+            if isEnabled {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: ButtonFramesKey.self, value: [proxy.frame(in: .global)])
                 }
             }
-            .onChange(of: isEnabled) { _, enabled in
-                if !enabled { releaseCursor() }
-            }
-            .onDisappear { releaseCursor() }
+        }
     }
 
-    private func releaseCursor() {
-        guard ownsCursor else { return }
-        NSCursor.pop()
-        ownsCursor = false
+    @ViewBuilder private func cursor(_ content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.pointerStyle(isEnabled ? .link : nil)
+        } else {
+            content.background {
+                if isEnabled { HandCursorRegion() }
+            }
+        }
     }
+}
+
+private struct HandCursorRegion: NSViewRepresentable {
+    final class Region: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func resetCursorRects() {
+            super.resetCursorRects()
+            addCursorRect(visibleRect, cursor: .pointingHand)
+        }
+    }
+    func makeNSView(context: Context) -> Region { Region() }
+    func updateNSView(_ nsView: Region, context: Context) {}
 }
 
 /// Native Liquid Glass on Tahoe, with the same rounded controls on older macOS.
@@ -124,16 +87,6 @@ struct IconControl: View {
     }
 }
 
-struct GlassCircleSurface: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
-        } else {
-            content.background(.regularMaterial, in: Circle())
-        }
-    }
-}
-
 struct CircularControlStyle: ViewModifier {
     var prominent = false
     @ViewBuilder func body(content: Content) -> some View {
@@ -160,15 +113,71 @@ struct GlassCapsuleSurface: ViewModifier {
     }
 }
 
-extension View {
-    func capsuleMenu() -> some View {
-        menuStyle(.borderlessButton).menuIndicator(.hidden)
-            .fixedSize().padding(.horizontal, 12).padding(.vertical, 8)
-            .modifier(GlassCapsuleSurface())
+/// Keep the visible capsule and the native popup's hit area identical.
+struct CapsulePicker<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let values: [Value]
+    let label: (Value) -> String
+    var symbol: String? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol) }
+            Text(label(selection))
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .fixedSize().padding(.horizontal, 12).padding(.vertical, 8)
+        .modifier(GlassCapsuleSurface())
+        .accessibilityHidden(true)
+        .overlay {
+            NativePopup(title: title, labels: values.map(label), index: values.firstIndex(of: selection)) { index in
+                guard values.indices.contains(index) else { return }
+                selection = values[index]
+            }
+        }
     }
 }
 
-/// A single-selection menu with a Liquid Glass surface and native checkmarks.
+private struct NativePopup: NSViewRepresentable {
+    let title: String
+    let labels: [String]
+    let index: Int?
+    let select: (Int) -> Void
+
+    final class Coordinator: NSObject {
+        var select: ((Int) -> Void)?
+        @objc func changed(_ sender: NSPopUpButton) { select?(sender.indexOfSelectedItem) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.isTransparent = true
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return button
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        button.setAccessibilityLabel(title)
+        button.isEnabled = context.environment.isEnabled
+        if button.itemTitles != labels {
+            button.removeAllItems()
+            button.addItems(withTitles: labels)
+        }
+        if button.indexOfSelectedItem != (index ?? -1) { button.selectItem(at: index ?? -1) }
+    }
+}
+
 struct GlassMenuPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
@@ -177,23 +186,7 @@ struct GlassMenuPicker<Value: Hashable>: View {
 
     var body: some View {
         LabeledContent(title) {
-            Menu {
-                Picker(title, selection: $selection) {
-                    ForEach(values, id: \.self) { value in
-                        Text(label(value)).tag(value)
-                    }
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } label: {
-                HStack(spacing: 8) {
-                    Text(label(selection))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                }
-            }
-            .capsuleMenu()
-            .accessibilityLabel(title)
-            .accessibilityValue(label(selection))
+            CapsulePicker(title: title, selection: $selection, values: values, label: label)
         }
     }
 }

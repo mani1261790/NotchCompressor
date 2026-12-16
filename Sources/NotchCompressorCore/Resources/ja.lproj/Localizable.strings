@@ -136,7 +136,6 @@
 "update.error" = "更新を完了できませんでした。時間をおいて再度お試しください。";
 "queue.title" = "圧縮キュー";
 "queue.dragHint" = "ファイルを画面上端の中央へドラッグ";
-"queue.addHelp" = "ファイルを追加して圧縮方法を選ぶ";
 "queue.add" = "ファイルを追加";
 "ui.settings" = "設定";
 "queue.execution" = "実行方式";
@@ -182,7 +181,7 @@
 "queue.progress" = "%@%%・圧縮後に出力を検証します";
 "queue.saved" = "%@%%削減";
 "queue.grew" = "%@%%増加";
-"app.choose" = "圧縮するファイルを選択 — %@";
+"app.choose" = "圧縮するファイルを選択";
 "app.quitBody" = "実行中・一時停止中・待機中の%@件を中止します。途中データは破棄され、次回は最初からの再試行になります。元ファイルと完了済みの出力は残ります。";
 "notch.accessibility" = "%@のドロップ領域";
 "app.openQueueCount" = "圧縮キューを開く（%@件）";
@@ -240,7 +239,7 @@
 "settings.autoUpdate" = "アップデートを自動で確認";
 "settings.updateHint" = "インストール前に確認します。圧縮・待機・一時停止中は、キューが空になるまで更新を待ちます。";
 "settings.updates" = "アップデート";
-"settings.diagnostics" = "診断情報を確認…";
+"settings.diagnostics" = "診断情報";
 "settings.supportHint" = "不具合の報告に使う情報を確認してコピーできます。自動送信はしません。";
 "settings.support" = "サポート";
 "settings.version" = "バージョン";
@@ -295,8 +294,8 @@
 "audio.bitrateHint" = "初期値は160 kbps。モノラルは半分の値を使い、元のビットレートを上限にします。サンプルレート・チャンネル数は維持します。動画の音質設定とは別です。";
 "audio.settingsSummary" = "AAC・ステレオ %@ kbps（モノラルは半分）・元のレートが上限";
 "widgets.title" = "ノッチの表示";
-"widgets.clock" = "時計を表示";
-"widgets.music" = "Apple Musicの曲を表示";
+"widgets.clock" = "時計";
+"widgets.music" = "Apple Music";
 "widgets.hint" = "常時表示はメニューバーの高さのまま、カメラの左右に表示します。詳しい表示はホバー時だけ開きます。ファイルをドラッグすると圧縮の選択に切り替わります。";
 "widgets.connect" = "Apple Musicに接続";
 "widgets.openMusic" = "ミュージックを起動し、曲を再生してから接続してください。";
@@ -322,14 +321,6 @@
 "widgets.controlFailed" = "再生状態を変更できませんでした";
 
 "settings.application" = "アプリ";
-"settings.savingBehavior" = "保存と動作";
-"settings.summary.general" = "起動・通知・ショートカットを設定します。";
-"settings.summary.notch" = "ノッチに表示する情報を選びます。";
-"settings.summary.video" = "画質・音質と処理速度を調整します。";
-"settings.summary.images" = "JPEGの品質とPNGの圧縮方法を確認します。";
-"settings.summary.audio" = "音声ファイルの品質を調整します。";
-"settings.summary.saving" = "ドロップ先の動作と原本の保護について。";
-"settings.summary.updates" = "更新の確認と、困ったときのサポート。";
 
 "notify.notRequested" = "通知がオンの場合、初めて完了・失敗をお知らせするときに、macOSが通知の許可を確認します。";
 "notify.request" = "通知を許可する";
@@ -344,7 +335,8 @@
 "audio.minuteEstimate" = "1分あたりの目安（ステレオ）";
 "audio.estimateHint" = "音声部分の目安です。モノラルは約半分。元のビットレートが低い場合や、ジャケット画像の容量によって変わります。";
 "audio.preserveSummary" = "M4A内の音声をAACで圧縮します。チャンネル数・サンプルレート・ジャケット・チャプター・メタデータを保持します。";
-"widgets.idleBackground" = "待機中もノッチの黒い背景を表示";
+"widgets.expandOnHover" = "ホバーでノッチを開く";
+"widgets.idleBackground" = "待機中の黒い背景";
 "widgets.idleHint" = "時計と音楽がどちらもオフなら、待機中は何も表示しません。常時情報表示では文字の背景も表示されます。";
 
 "music.checking" = "Musicの状態を確認中…";
@@ -366,10 +358,10 @@
 "widgets.display.off" = "表示しない";
 "widgets.display.hover" = "ホバー時のみ";
 "widgets.display.always" = "常時表示";
-"widgets.displayHint" = "時計と音楽は別々に表示方法を選べます。背景がオフなら、常時表示の文字や画像の背景も透明になります。どちらも「表示しない」なら、待機中は何も表示しません。Mac本体の黒いノッチは変わりません。";
+"widgets.displayHint" = "ホバーでの展開をオフにしても、「常時表示」の項目は残り、ファイルをドラッグするとノッチが開きます。背景をオフにすると常時表示の背景が透明になります。";
 
-"music.startUnavailable" = "Musicで曲を選んで再生してください。";
-"music.startHint" = "前の再生を再開します。再開できなければライブラリの最初の曲を再生します。";
+"music.startUnavailable" = "再生元を設定で確認してください。";
+"music.startHint" = "一時停止中は続きから再生します。アルバム指定時は先頭曲から始まり、以降はMusicの再生順に従います。";
 
 "settings.helpFor" = "%@について";
 
@@ -394,3 +386,27 @@
 "lowSpace.copyVerification" = "コピー内容を確認できませんでした。退避ファイルを残しています。";
 "lowSpace.taskUnavailable" = "このタスクは削除済み、実行中、または復旧待ちです。キューで状態を確認してください。";
 "lowSpace.accessDenied" = "選択した場所に書き込めません。「別の場所を選ぶ」から使用するフォルダを選んでください。macOSでアクセスを拒否した場合は、システム設定の「プライバシーとセキュリティ」→「ファイルとフォルダ」でNotchCompressorのアクセスを確認できます。";
+"music.startSource" = "再生開始時";
+"music.random" = "ランダム再生";
+"music.playlists" = "プレイリスト";
+"music.albums" = "アルバム";
+"music.search" = "ライブラリを検索";
+"music.noMatches" = "候補がありません";
+"widgets.battery" = "バッテリー";
+"widgets.charging" = "充電中";
+"notch.airDropOriginal" = "原本をAirDropで共有";
+"notch.backToCompression" = "↓ 下に戻すと圧縮";
+"notch.pending" = "圧縮をまもなく開始します";
+"notch.undo" = "取り消す";
+"notch.undone" = "圧縮を取り消しました";
+"notch.files" = "%@件のファイル";
+"widgets.previewClosed" = "閉じたノッチ";
+"widgets.previewOpen" = "展開したノッチ";
+"settings.originalGone" = "置き換え後は元に戻せません";
+"settings.check" = "アップデートを確認";
+"settings.licenseError" = "ライセンスを開けませんでした。";
+"music.clear" = "検索をクリア";
+"music.loadError" = "ミュージックのライブラリを読み込めませんでした。";
+"music.library" = "ライブラリ";
+"widgets.previous" = "前の曲";
+"widgets.next" = "次の曲";

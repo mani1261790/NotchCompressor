@@ -5,44 +5,76 @@ struct NotchWidgetsView: View {
     @ObservedObject var widgets: NotchWidgetsController
     let cameraWidth: CGFloat
     let sideWidth: CGFloat
+    var previewTrack: NowPlayingTrack? = nil
+    private var track: NowPlayingTrack? {
+        widgets.musicDisplay == .always ? (widgets.track ?? previewTrack) : nil
+    }
+
+    private func wing<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ZStack {
+            Color.clear; content()
+        }
+        .padding(.horizontal, 6)
+        .frame(width: sideWidth).clipped()
+    }
+
     var body: some View {
         Group {
             if cameraWidth > 0 {
                 HStack(spacing: 0) {
-                    Group {
+                    wing {
                         if widgets.persistentClock {
-                            NotchClockView(compact: true)
-                        } else if let track = widgets.track, widgets.persistentMusic {
+                            HStack(spacing: 10) {
+                                NotchClockView(compact: true, short: widgets.persistentBattery != nil)
+                                if track != nil, let battery = widgets.persistentBattery {
+                                    BatteryLabel(battery: battery)
+                                }
+                            }
+                        } else if let battery = widgets.persistentBattery {
+                            if track == nil {
+                                battery.icon.font(.system(size: 15))
+                            } else {
+                                BatteryLabel(battery: battery)
+                            }
+                        } else if let track {
                             AlbumArtworkView(data: track.artwork).frame(width: 22, height: 22)
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .frame(width: sideWidth).clipped()
-                    Color.clear.frame(width: cameraWidth).fixedSize()
-                    Group {
-                        if widgets.persistentMusic, let track = widgets.track {
+                    Color.clear.frame(width: cameraWidth)
+                    wing {
+                        if let track {
                             musicTitle(track)
+                        } else if let battery = widgets.persistentBattery {
+                            if widgets.persistentClock {
+                                BatteryLabel(battery: battery)
+                            } else {
+                                battery.level.font(.system(size: 13, weight: .medium, design: .rounded))
+                            }
                         } else if widgets.persistentClock {
                             dateLabel
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .frame(width: sideWidth).clipped()
                 }
             } else {
-                // External displays have no camera gap: keep the visible content together.
-                HStack(spacing: 8) {
-                    if widgets.persistentClock { NotchClockView(compact: true) }
-                    if widgets.persistentMusic, let track = widgets.track {
-                        if !widgets.persistentClock {
+                HStack(spacing: widgets.persistentBattery != nil && track != nil ? 5 : 8) {
+                    if widgets.persistentClock {
+                        NotchClockView(compact: true, short: widgets.persistentBattery != nil)
+                    }
+                    if let battery = widgets.persistentBattery { BatteryLabel(battery: battery) }
+                    if let track {
+                        if !widgets.persistentClock && widgets.persistentBattery == nil {
                             AlbumArtworkView(data: track.artwork).frame(width: 22, height: 22)
                         }
-                        musicTitle(track)
-                    } else if widgets.persistentClock {
+                        if widgets.persistentClock && widgets.persistentBattery != nil {
+                            PlaybackActivityView(playing: track.playing).help(track.title)
+                        } else {
+                            musicTitle(track)
+                        }
+                    } else if widgets.persistentClock && widgets.persistentBattery == nil {
                         dateLabel
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: sideWidth * 2).clipped()
             }
         }
@@ -79,101 +111,143 @@ struct NotchWidgetsView: View {
 struct NotchDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var widgets: NotchWidgetsController
+    var previewTrack: NowPlayingTrack? = nil
+    @State private var hoveredSkip: MusicCommand?
+    @State private var settingsHovered = false
     @State private var playbackHovered = false
     var body: some View {
-        HStack(spacing: 14) {
-            Spacer(minLength: 0)
-            if widgets.showClock {
-                NotchClockView(compact: false)
-            }
+        VStack(spacing: 12) {
             if widgets.showMusic {
-                HStack(spacing: 10) {
-                    if let track = widgets.track {
-                        AlbumArtworkView(data: track.artwork).frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(track.title).font(.callout.weight(.semibold)).lineLimit(2)
-                                .contentTransition(.opacity)
-                            Text(track.artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        HStack(spacing: 10) {
-                            Button {
-                                widgets.togglePlayback()
-                            } label: {
-                                ZStack {
-                                    if widgets.controlling {
-                                        ProgressView().controlSize(.mini)
-                                    } else if track.playing && !playbackHovered {
-                                        PlaybackActivityView(playing: true).accessibilityHidden(true)
-                                    } else {
-                                        Image(systemName: track.playing ? "pause.fill" : "play.fill")
-                                    }
-                                }.frame(width: 34, height: 34)
-
-                            }
-                            .modifier(CircularControlStyle())
-                            .modifier(PointingHandCursor())
-                            .onHover { playbackHovered = $0 }
-                            .onDisappear { playbackHovered = false }
-                            .disabled(widgets.controlling)
-                            .accessibilityLabel(L10n.text(track.playing ? "widgets.pause" : "widgets.play"))
-                            .help(L10n.text(track.playing ? "widgets.pause" : "widgets.play"))
-                            if widgets.statusKey == "widgets.controlFailed" {
-                                Image(systemName: "exclamationmark.circle")
-                                    .help(L10n.text("widgets.controlFailed"))
-                                    .accessibilityLabel(L10n.text("widgets.controlFailed"))
-                            }
-                        }.fixedSize()
-                    } else {
-                        Label(
-                            L10n.text(widgets.playbackIssue ?? widgets.statusKey ?? "widgets.noTrack"),
-                            systemImage: "music.note"
-                        )
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(3)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if widgets.connection == .ready || widgets.controlling || widgets.playbackIssue != nil {
-                            Button {
-                                widgets.togglePlayback()
-                            } label: {
-                                ZStack {
-                                    if widgets.controlling {
-                                        ProgressView().controlSize(.mini)
-                                    } else {
-                                        Image(systemName: "play.fill")
-                                    }
-                                }.frame(width: 34, height: 34)
-                            }
-                            .modifier(CircularControlStyle())
-                            .modifier(PointingHandCursor())
-                            .fixedSize()
-                            .disabled(widgets.controlling || (widgets.track == nil && widgets.connection != .ready))
-                            .accessibilityLabel(L10n.text("widgets.play"))
-                            .help(L10n.text("music.startHint"))
-                        }
+                musicPlayer
+            } else {
+                HStack(spacing: 24) {
+                    if widgets.showClock { NotchClockView(compact: false) }
+                    if let battery = widgets.battery {
+                        if widgets.showClock { Divider().frame(height: 40) }
+                        HStack(spacing: 8) {
+                            battery.icon
+                            battery.level
+                        }.font(.system(size: widgets.showClock ? 21 : 28, weight: .medium, design: .rounded))
                     }
-                }.frame(maxWidth: .infinity)
+                }.frame(maxWidth: .infinity).padding(.horizontal, 36)
+                    .overlay(alignment: .trailing) { settings }
             }
-            if !widgets.showClock && !widgets.showMusic {
-                Text(L10n.text("widgets.chooseContent")).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 36)
-        .overlay(alignment: .trailing) {
-            Button {
-                AppState.shared.presentQueue(settings: true)
-            } label: {
-                Image(systemName: "gearshape").frame(width: 32, height: 32)
-            }
-            .buttonStyle(.plain)
-            .background(.white.opacity(0.12), in: Circle())
-            .modifier(PointingHandCursor())
-            .accessibilityLabel(L10n.text("ui.settings"))
-            .help(L10n.text("ui.settings"))
-        }
+        .padding(.horizontal, 10)
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: widgets.track)
+    }
+
+    private var settings: some View {
+        Button {
+            AppState.shared.presentQueue(settings: true)
+        } label: {
+            Image(systemName: "gearshape").frame(width: 32, height: 32)
+        }
+        .buttonStyle(.plain)
+        .background(.white.opacity(settingsHovered ? 0.25 : 0.12), in: Circle())
+        .onHover { settingsHovered = $0 }
+        .onDisappear { settingsHovered = false }
+        .modifier(PointingHandCursor())
+        .accessibilityLabel(L10n.text("ui.settings"))
+        .help(L10n.text("ui.settings"))
+    }
+
+    private var musicPlayer: some View {
+        let track = widgets.track ?? previewTrack
+        let canPlay = track != nil || widgets.connection == .ready || widgets.controlling
+        return HStack(spacing: 14) {
+            AlbumArtworkView(data: track?.artwork).frame(width: 88, height: 88)
+            VStack(alignment: .leading, spacing: 12) {
+                if let track {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.title).font(.system(size: 15, weight: .semibold))
+                        Text(track.artist).font(.callout).foregroundStyle(.secondary)
+                    }.lineLimit(1).help([track.title, track.artist].joined(separator: " — "))
+                } else {
+                    Text(
+                        widgets.connection == .ready && widgets.playbackIssue == nil
+                            ? widgets.startSource.title
+                            : L10n.text(widgets.playbackIssue ?? widgets.statusKey ?? "widgets.noTrack")
+                    )
+                    .font(.callout).lineLimit(3)
+                }
+                if canPlay {
+                    HStack(spacing: 6) {
+                        if track != nil {
+                            skip(.previous, symbol: "backward.fill", title: L10n.text("widgets.previous"))
+                        }
+                        playButton(playing: track?.playing == true)
+                        if track != nil {
+                            skip(.next, symbol: "forward.fill", title: L10n.text("widgets.next"))
+                        }
+                        if track != nil && widgets.statusKey == "widgets.controlFailed" {
+                            Image(systemName: "exclamationmark.circle")
+                                .help(L10n.text("widgets.controlFailed"))
+                                .accessibilityLabel(L10n.text("widgets.controlFailed"))
+                        }
+                    }.fixedSize().disabled(widgets.controlling)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if widgets.showClock || widgets.battery != nil {
+                Divider().frame(height: 82).overlay(.white.opacity(0.1))
+                VStack(spacing: 10) {
+                    if widgets.showClock {
+                        NotchClockView(compact: false, dashboard: true)
+                    }
+                    HStack(spacing: 8) {
+                        if let battery = widgets.battery {
+                            BatteryLabel(battery: battery)
+                        }
+                        settings
+                    }
+                }.frame(width: 122)
+            } else {
+                settings
+            }
+        }
+    }
+
+    private func skip(_ command: MusicCommand, symbol: String, title: String) -> some View {
+        Button {
+            widgets.perform(command)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 16))
+                .frame(width: 36, height: 36).contentShape(Circle())
+        }
+        .buttonStyle(.plain).foregroundStyle(.white)
+        .background(hoveredSkip == command ? Color.white.opacity(0.14) : .clear, in: Circle())
+        .onHover { inside in
+            if inside { hoveredSkip = command } else if hoveredSkip == command { hoveredSkip = nil }
+        }
+        .onDisappear { hoveredSkip = nil }
+        .modifier(PointingHandCursor())
+        .accessibilityLabel(title).help(title)
+    }
+
+    private func playButton(playing: Bool) -> some View {
+        let title = L10n.text(playing ? "widgets.pause" : "widgets.play")
+        return Button {
+            widgets.perform(.toggle)
+        } label: {
+            ZStack {
+                if widgets.controlling {
+                    ProgressView().controlSize(.mini)
+                } else if playing && !playbackHovered {
+                    PlaybackActivityView(playing: true).accessibilityHidden(true)
+                } else {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                }
+            }.frame(width: 38, height: 38).contentShape(Circle())
+        }
+        .buttonStyle(.plain).foregroundStyle(.white)
+        .background(.white.opacity(playbackHovered ? 0.25 : 0.16), in: Circle())
+        .modifier(PointingHandCursor())
+        .onHover { playbackHovered = $0 }
+        .onDisappear { playbackHovered = false }
+        .accessibilityLabel(title)
+        .help(widgets.track == nil ? L10n.text("music.startHint") : title)
     }
 }
 
@@ -182,7 +256,7 @@ struct AlbumArtworkView: View {
     var body: some View {
         Group {
             if let data, let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().scaledToFill()
+                Image(nsImage: image).resizable().scaledToFit()
             } else {
                 RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.12))
                     .overlay { Image(systemName: "music.note").foregroundStyle(.secondary) }
@@ -220,19 +294,30 @@ struct PlaybackActivityView: View {
 }
 
 struct NotchClockView: View {
+    // Both windows must tick on the same whole-second boundary, regardless of when they open.
+    private static let tickOrigin = Date(
+        timeIntervalSinceReferenceDate: Date.now.timeIntervalSinceReferenceDate.rounded(.down))
+
     let compact: Bool
+    var short = false
+    var dashboard = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            VStack(alignment: .center, spacing: 6) {
-                Text(context.date.formatted(.dateTime.hour().minute().second().locale(L10n.locale)))
-                    .font(.system(size: compact ? 13 : 26, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
-                    .animation(
-                        reduceMotion ? nil : .easeOut(duration: 0.24), value: Int(context.date.timeIntervalSince1970)
-                    )
-                    .fixedSize(horizontal: true, vertical: false)
+        TimelineView(.periodic(from: Self.tickOrigin, by: 1)) { context in
+            VStack(alignment: .center, spacing: dashboard ? 3 : 6) {
+                Text(
+                    context.date.formatted(
+                        (short ? Date.FormatStyle.dateTime.hour().minute() : .dateTime.hour().minute().second()).locale(
+                            L10n.locale))
+                )
+                .font(.system(size: compact ? 13 : dashboard ? 20 : 26, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.24), value: Int(context.date.timeIntervalSince1970)
+                )
+                .lineLimit(1)
+                .minimumScaleFactor(dashboard ? 0.72 : 1)
                 if !compact {
                     Text(context.date.formatted(.dateTime.month().day().weekday(.abbreviated).locale(L10n.locale)))
                         .font(.caption).foregroundStyle(.secondary)

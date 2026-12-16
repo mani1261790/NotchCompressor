@@ -136,7 +136,6 @@
 "update.error" = "Could not complete the update operation. Try again later.";
 "queue.title" = "Compression queue";
 "queue.dragHint" = "Drag files to the top center of the screen";
-"queue.addHelp" = "Add files and choose what to compress";
 "queue.add" = "Add files";
 "ui.settings" = "Settings";
 "queue.execution" = "Scheduling";
@@ -182,7 +181,7 @@
 "queue.progress" = "%@%% · Output is validated after compression";
 "queue.saved" = "%@%% smaller";
 "queue.grew" = "%@%% larger";
-"app.choose" = "Choose files to compress — %@";
+"app.choose" = "Choose files to compress";
 "app.quitBody" = "Tasks to cancel: %@ (running, paused, or waiting). Unfinished output will be discarded. Retrying starts from the beginning. Original files and completed output are kept.";
 "notch.accessibility" = "Drop zone: %@";
 "app.openQueueCount" = "Open Compression Queue (%@)";
@@ -240,7 +239,7 @@
 "settings.autoUpdate" = "Check for updates automatically";
 "settings.updateHint" = "You are asked before installation. Updates wait until the queue has no running, waiting, or paused tasks.";
 "settings.updates" = "Updates";
-"settings.diagnostics" = "View Diagnostics…";
+"settings.diagnostics" = "Diagnostics";
 "settings.supportHint" = "Review and copy information for a bug report. Nothing is sent automatically.";
 "settings.support" = "Support";
 "settings.version" = "Version";
@@ -295,8 +294,8 @@
 "audio.bitrateHint" = "Default: 160 kbps. Mono uses half this value, capped at the source bitrate. Sample rate and channels are preserved. This setting is separate from video audio quality.";
 "audio.settingsSummary" = "AAC · Stereo %@ kbps (half for mono) · Capped at source rate";
 "widgets.title" = "Notch display";
-"widgets.clock" = "Show clock";
-"widgets.music" = "Show Apple Music track";
+"widgets.clock" = "Clock";
+"widgets.music" = "Apple Music";
 "widgets.hint" = "Persistent information stays at menu-bar height beside the camera. The detailed panel opens only on hover. Dragging files switches to compression targets.";
 "widgets.connect" = "Connect to Apple Music";
 "widgets.openMusic" = "Open Music and play a track, then connect.";
@@ -322,14 +321,6 @@
 "widgets.controlFailed" = "Could not change playback";
 
 "settings.application" = "Application";
-"settings.savingBehavior" = "Saving & behavior";
-"settings.summary.general" = "Manage startup, notifications, and shortcuts.";
-"settings.summary.notch" = "Choose what appears at the top of your screen.";
-"settings.summary.video" = "Balance video quality, audio quality, and speed.";
-"settings.summary.images" = "Set JPEG quality and review lossless PNG compression.";
-"settings.summary.audio" = "Choose the quality for audio files.";
-"settings.summary.saving" = "Drop behavior and how originals are protected.";
-"settings.summary.updates" = "Check for updates and get help.";
 
 "notify.notRequested" = "When notifications are enabled, macOS will ask for permission before the first completion or failure alert.";
 "notify.request" = "Allow notifications";
@@ -344,7 +335,8 @@
 "audio.minuteEstimate" = "Estimated size per minute (stereo)";
 "audio.estimateHint" = "Estimate for the audio only. Mono is about half. Lower source bitrates and artwork change the final size.";
 "audio.preserveSummary" = "Compress audio in M4A as AAC. Channel count, sample rate, artwork, chapters, and metadata are preserved.";
-"widgets.idleBackground" = "Show black notch background when idle";
+"widgets.expandOnHover" = "Expand notch on hover";
+"widgets.idleBackground" = "Black background when idle";
 "widgets.idleHint" = "Nothing is shown while idle when clock and music are both off. Persistent information includes its black background.";
 
 "music.checking" = "Checking Music…";
@@ -366,10 +358,10 @@
 "widgets.display.off" = "Off";
 "widgets.display.hover" = "On hover";
 "widgets.display.always" = "Always";
-"widgets.displayHint" = "Choose clock and music visibility separately. With the background off, persistent text and artwork have a transparent background. When both are Off, nothing appears while idle. The physical camera notch is unchanged.";
+"widgets.displayHint" = "With hover expansion off, always-visible items stay in place and dragging files still opens the notch. Turn off the background for a transparent idle display.";
 
-"music.startUnavailable" = "Choose a track in Music to start playback.";
-"music.startHint" = "Resume playback, or play the first library track if nothing can be resumed.";
+"music.startUnavailable" = "Check the playback source in Settings.";
+"music.startHint" = "Paused tracks resume. Albums start with the first track, then follow Music’s playback order.";
 
 "settings.helpFor" = "About %@";
 
@@ -394,3 +386,27 @@
 "lowSpace.copyVerification" = "The copied file could not be verified. The backup has been retained.";
 "lowSpace.taskUnavailable" = "This task was removed, is running, or needs recovery. Check its status in the queue.";
 "lowSpace.accessDenied" = "The selected location is not writable. Use “Choose another location” to select a folder. If access was denied in macOS, check NotchCompressor under System Settings → Privacy & Security → Files and Folders.";
+"music.startSource" = "Start playback";
+"music.random" = "Shuffle library";
+"music.playlists" = "Playlists";
+"music.albums" = "Albums";
+"music.search" = "Search library";
+"music.noMatches" = "No results";
+"widgets.battery" = "Battery";
+"widgets.charging" = "Charging";
+"notch.airDropOriginal" = "AirDrop original files";
+"notch.backToCompression" = "↓ Drag down to compress";
+"notch.pending" = "Compression starts shortly";
+"notch.undo" = "Undo";
+"notch.undone" = "Compression cancelled";
+"notch.files" = "%@ files";
+"widgets.previewClosed" = "Collapsed notch";
+"widgets.previewOpen" = "Expanded notch";
+"settings.originalGone" = "Replacement cannot be undone";
+"settings.check" = "Check for Updates";
+"settings.licenseError" = "Couldn’t open licenses.";
+"music.clear" = "Clear search";
+"music.loadError" = "Couldn’t load your Music library.";
+"music.library" = "Music library";
+"widgets.previous" = "Previous track";
+"widgets.next" = "Next track";

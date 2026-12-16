@@ -11,7 +11,7 @@ A macOS app built with SwiftUI that compresses screen recordings dropped near th
 | Video only | Video and audio | Audio only |
 | Keep audio | Re-encode both tracks | Keep video |
 
-The drop panel expands when you drag files toward it. Drop multiple videos together, or add more while compression is running. Open the queue from the menu bar to check progress, or use its **+** button to add videos and choose a mode.
+The drop panel expands when you drag files toward it. Drop multiple videos together, or add more while compression is running. Open the queue from the menu bar to check progress, or use **+** or ⌘O to open the file picker. If you select only videos, you can choose the compression mode there.
 
 **Only smaller output that passes validation replaces the original.** The app writes temporary output and decodes the entire result before replacing the original at the same location, preserving the MOV/MP4/M4V container. Failure, cancellation, no size reduction, or a changed original keeps the original. After replacement, the uncompressed original is no longer available; keep a separate copy if needed.
 
@@ -35,7 +35,9 @@ If alpha.2 stays open after you choose Install and Relaunch, close Settings and 
 
 Add JPEG, PNG, and AAC M4A files alongside videos. Configure JPEG quality and standalone audio bitrate independently in Settings. PNG optimization preserves pixels and transparency. Images are limited to 128 MB and 32 megapixels. APNG, HEIF, HDR images, ALAC, WAV, and MP3 are not supported. M4A requires one mono or stereo AAC track; unsupported metadata or layouts keep the original.
 
-Hover over the notch to see a clock, Apple Music song information, artwork, and play/pause control. Choose Off, On hover, or Always for clock and music independently. Music access is requested when you connect.
+Click × within three seconds to undo a compression drop. To share originals, pause over the AirDrop area at the top of the notch, drop onto the expanded area, and choose a recipient.
+
+The notch can show the clock, Apple Music controls, and built-in battery status. Turning off hover expansion keeps always-visible widgets and file drops available. Music access is requested when you connect. When no track is selected, choose a random library track, an album, or a playlist as your starting point.
 
 ## Frame rate
 
