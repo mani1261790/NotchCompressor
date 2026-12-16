@@ -4,15 +4,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>NotchCompressor</title>
         <item>
-            <title>0.3.0</title>
-            <pubDate>Thu, 03 Dec 2026 01:22:18 +0900</pubDate>
-            <sparkle:version>30</sparkle:version>
-            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+            <title>0.4.0</title>
+            <pubDate>Wed, 16 Dec 2026 21:38:59 +0900</pubDate>
+            <sparkle:version>40</sparkle:version>
+            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/mani1261790/NotchCompressor/releases/download/v0.3.0/NotchCompressor-0.3.0-arm64.zip" length="25319469" type="application/octet-stream" sparkle:edSignature="i5+jcAbnjM3N+01SdmDPk98XuW6JQBwXKNu6Im3bTKTNQExUHR/0X37paNM0yJvGDQZP7JnZR7AP12a6NbLpBQ=="></enclosure>
+            <enclosure url="https://github.com/mani1261790/NotchCompressor/releases/download/v0.4.0/NotchCompressor-0.4.0-arm64.zip" length="25689542" type="application/octet-stream" sparkle:edSignature="UsdI3m4hscZZyA9tkkFR6fR0VYWnX7z2QkKLe2+ySCCLX9ngB5NF5FxgzhUpudHWsgvEBJMATsVGoH9EErH/Bw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: gAcJlDdmdddPc6AgcT+nJHZ3LPbb3IqXkHjOqB839VlHZqq7b4UWReSSNtavsepDIwjuz4xcVPfSBArWvpacDQ==
+edSignature: sHugaQPPsjwns+M6aTOl1DIfcTCED6XFOlWW/tEMQWZ8IQUn0DI5JZ31QbBa6ADAVcGJ4fQqPbTLM19A3r8OAA==
 length: 1073
 -->
