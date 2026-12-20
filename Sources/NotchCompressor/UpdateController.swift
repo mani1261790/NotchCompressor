@@ -25,7 +25,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     func start() {
-        guard Bundle.main.bundleIdentifier == "com.mani.NotchCompressor" else { return }
+        guard Bundle.main.bundleIdentifier == "io.github.mani1261790.NotchCompressor" else { return }
         do { try controller.updater.start() } catch {
             status = L10n.text("update.error"); technicalDetails = error.localizedDescription
         }

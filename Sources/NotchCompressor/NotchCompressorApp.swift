@@ -35,11 +35,38 @@ final class AppState: ObservableObject {
     private(set) var settingsWindow: NSWindow?
 
     private init() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.mani.NotchCompressor", isDirectory: true)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let identifier = Bundle.main.bundleIdentifier ?? "io.github.mani1261790.NotchCompressor"
+        let defaults = UserDefaults.standard
+        let oldID = "com.mani.NotchCompressor"
+        let oldFolder = support.appendingPathComponent(oldID, isDirectory: true)
+        var folder = support.appendingPathComponent(identifier, isDirectory: true)
+        var existing = defaults.persistentDomain(forName: identifier) != nil
+        if identifier == "io.github.mani1261790.NotchCompressor" {
+            // Keep one queue across the ID change. Never copy or replay unfinished jobs.
+            if !FileManager.default.fileExists(atPath: folder.appendingPathComponent("queue.json").path),
+                FileManager.default.fileExists(atPath: oldFolder.appendingPathComponent("queue.json").path)
+            {
+                folder = oldFolder
+            }
+            if let previous = defaults.persistentDomain(forName: oldID) {
+                existing = true
+                if !defaults.bool(forKey: "importedLegacyPreferences") {
+                    let current = defaults.persistentDomain(forName: identifier) ?? [:]
+                    let keys = ["taskNotificationsEnabled", "SUEnableAutomaticChecks", "initialLoginSetupAttempted"]
+                    for (key, value) in previous where current[key] == nil {
+                        if keys.contains(key) || key.hasPrefix("notch.") || key.hasPrefix("music.")
+                            || key.hasPrefix("KeyboardShortcuts_")
+                        {
+                            defaults.set(value, forKey: key)
+                        }
+                    }
+                    defaults.set(true, forKey: "importedLegacyPreferences")
+                }
+            }
+        }
         isNewInstallation =
-            !FileManager.default.fileExists(atPath: folder.appendingPathComponent("queue.json").path)
-            && UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") == nil
+            !existing && !FileManager.default.fileExists(atPath: folder.appendingPathComponent("queue.json").path)
         let queue = JobQueue(storage: folder.appendingPathComponent("queue.json"))
         self.queue = queue
         activity = QueueActivity(queue: queue)
@@ -219,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        if Bundle.main.bundleIdentifier == "com.mani.NotchCompressor",
+        if Bundle.main.bundleIdentifier == "io.github.mani1261790.NotchCompressor",
             AppState.shared.isNewInstallation,
             !UserDefaults.standard.bool(forKey: "initialLoginSetupAttempted")
         {

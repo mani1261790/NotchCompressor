@@ -153,7 +153,7 @@ private final class NotchPanel: NSPanel {
 
 @MainActor
 final class NotchPanelController {
-    private let log = Logger(subsystem: "com.mani.NotchCompressor", category: "Drag")
+    private let log = Logger(subsystem: "io.github.mani1261790.NotchCompressor", category: "Drag")
     private var lastPhase = ""
     private var lastLoggedPasteboard = NSPasteboard(name: .drag).changeCount
     private let panel: NSPanel

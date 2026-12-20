@@ -336,7 +336,8 @@ private struct JobRow: View {
 }
 
 private extension UTType {
-    static let notchQueueJob = UTType(exportedAs: "com.mani.NotchCompressor.queue-job", conformingTo: .data)
+    static let notchQueueJob = UTType(
+        exportedAs: "io.github.mani1261790.NotchCompressor.queue-job", conformingTo: .data)
 }
 
 /// Keep the draggable surface identical to the hand-cursor surface. Controls and
@@ -418,7 +419,7 @@ private struct QueueCardDrop: DropDelegate {
     }
 }
 
-private let queueDragLog = Logger(subsystem: "com.mani.NotchCompressor", category: "QueueReorder")
+private let queueDragLog = Logger(subsystem: "io.github.mani1261790.NotchCompressor", category: "QueueReorder")
 
 /// Apply only to reorderable rows; balance cursor ownership when a row starts
 /// running or disappears after completion/removal while the pointer is over it.

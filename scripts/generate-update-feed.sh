@@ -16,11 +16,12 @@ codesign --verify --deep --strict "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute "$app"
 tools="$(bash scripts/sparkle-tools.sh)"
+# Keychain account of the existing signing key, independent of the bundle ID.
 account=com.mani.NotchCompressor
 [[ "$("$tools/generate_keys" --account "$account" -p)" == "$(cat config/sparkle-public-key.txt)" ]] || { echo 'Sparkle public key mismatch.' >&2; exit 1; }
 mkdir -p "$dest"
 # Only update archives go here; never license/build-info ZIPs.
 cp "$archive" "$dest/"
-"$tools/generate_appcast" --account "$account" --download-url-prefix "https://github.com/mani1261790/NotchCompressor/releases/download/$tag/" "$dest"
+"$tools/generate_appcast" --account "$account" --link https://github.com/mani1261790/NotchCompressor/releases/latest --informational-update-versions '<41' --download-url-prefix "https://github.com/mani1261790/NotchCompressor/releases/download/$tag/" "$dest"
 "$tools/sign_update" --account "$account" --verify "$dest/appcast.xml"
 echo "Staged feed only: $dest/appcast.xml. Publish the archive before promoting this feed."

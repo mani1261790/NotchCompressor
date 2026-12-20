@@ -101,7 +101,7 @@ Switching apps, closing the queue window, locking the screen, or turning off the
 - Unsupported colors, bit depths, transparency, or container/track combinations may be rejected. Download cloud-only videos in Finder before adding them.
 - Quality defaults are provisional; readability and audio quality on representative recordings still need evaluation.
 
-Settings and history are stored in `~/Library/Application Support/com.mani.NotchCompressor/queue.json`. Up to 100 recent successful results are retained internally, but hidden from the queue. Clearing history does not delete videos. Corrupted history is not overwritten; the app shows a storage error.
+Settings and history are stored in `~/Library/Application Support/io.github.mani1261790.NotchCompressor/queue.json`. Up to 100 recent successful results are retained internally, but hidden from the queue. Clearing history does not delete videos. Corrupted history is not overwritten; the app shows a storage error. Existing installations continue using the previous queue at `~/Library/Application Support/com.mani.NotchCompressor/queue.json` when available.
 
 After restarting, unfinished tasks are marked interrupted and are not automatically re-encoded. Retrying starts from the beginning. A crash or force quit may leave a `.notchcompressor-UUID` temporary directory beside the original; this is not completed output. Normal cancellation and quitting clean up the task's temporary output.
 

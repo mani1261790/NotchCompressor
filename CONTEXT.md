@@ -17,7 +17,7 @@ SwiftUI / AppKitのmacOS動画圧縮アプリ。リポジトリはmani1261790/No
 - `bash scripts/build-app.sh`: Xcode 26以降をコマンド内で選択、FFmpegとアプリをビルド。システムxcode-selectを変更しない。
 - `NOTCH_FFMPEG_DIR="$PWD/dist/NotchCompressor.app/Contents/MacOS" NOTCH_MEDIA_TESTS=1 bash scripts/test.sh`: 同梱エンジンの統合テスト。
 - `bash scripts/package-release.sh`: ZIP、対応ソース、ビルド情報、チェックサム。
-- 設定/履歴は `~/Library/Application Support/com.mani.NotchCompressor/queue.json`。利用者の履歴・既存動画をテストのために変更しない。
+- 設定/履歴は `~/Library/Application Support/io.github.mani1261790.NotchCompressor/queue.json`。利用者の履歴・既存動画をテストのために変更しない。 旧版の `~/Library/Application Support/com.mani.NotchCompressor/queue.json` が残っていて新しい保存先に履歴がない場合は、旧版の履歴をそのまま使用します。
 - Process終了後、asyncの別スレッドからwaitUntilExitを重ねない（過去にFoundationが待ち続けた）。
 
 ## 未完了

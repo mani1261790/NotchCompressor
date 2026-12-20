@@ -150,7 +150,7 @@ XCTestにはフルXcodeを使います。ビルド・テストスクリプトは
 
 ## 履歴と異常終了
 
-設定と履歴は `~/Library/Application Support/com.mani.NotchCompressor/queue.json` に保存します。直近100件の成功結果は内部履歴として保持しますが、キューには表示しません。終了した項目を消しても動画は削除しません。破損した履歴は上書きせず、保存できないことを画面に表示します。
+設定と履歴は `~/Library/Application Support/io.github.mani1261790.NotchCompressor/queue.json` に保存します。直近100件の成功結果は内部履歴として保持しますが、キューには表示しません。終了した項目を消しても動画は削除しません。破損した履歴は上書きせず、保存できないことを画面に表示します。 旧版の `~/Library/Application Support/com.mani.NotchCompressor/queue.json` が残っていて新しい保存先に履歴がない場合は、旧版の履歴をそのまま使用します。
 
 再起動時、未完了の処理は「前回の処理が中断」と表示し、自動再変換しません。クラッシュや強制終了では、元フォルダに `.notchcompressor-UUID` の一時ディレクトリが残ることがあります。これは完成出力として扱いません。通常のキャンセル・終了では当該ジョブの一時出力を片付けます。
 
