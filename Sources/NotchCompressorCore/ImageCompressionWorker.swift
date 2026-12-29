@@ -5,16 +5,22 @@ import UniformTypeIdentifiers
 /// Runs only in the helper executable (or unit tests), never on the UI thread.
 public enum ImageCompressionWorker {
     public static func compress(input: URL, output: URL, quality: Double) throws {
-        let size = try InputFile.validate(input, extensions: ["jpg", "jpeg", "png"])
+        if MediaInputInspector.documentExtensions.contains(input.pathExtension.lowercased()) {
+            try DocumentCompressionWorker.compress(input: input, output: output, quality: quality)
+            return
+        }
+        let size = try InputFile.validate(input, extensions: MediaInputInspector.imageExtensions)
         guard size <= 128 * 1024 * 1024 else { throw CompressionError.localized(.init("error.imageTooLarge")) }
         let original = try load(input)
         let type = CGImageSourceGetType(original)! as String
         let expected = UTType(filenameExtension: input.pathExtension.lowercased())?.identifier
-        guard type == expected, [UTType.jpeg.identifier, UTType.png.identifier].contains(type) else {
+        guard type == expected else {
             throw CompressionError.localized(.init("error.mediaMismatch"))
         }
         let sourceImage = try decode(original)
-        if type == UTType.png.identifier {
+        if MediaInputInspector.savesCopy(input) {
+            try encodeStill(original, image: sourceImage, type: type, quality: quality, output: output)
+        } else if type == UTType.png.identifier {
             let data = try PNGOptimizer.optimize(Data(contentsOf: input))
             try data.write(to: output, options: .withoutOverwriting)
         } else {
@@ -47,7 +53,58 @@ public enum ImageCompressionWorker {
             sourceImage.colorSpace?.model == resultImage.colorSpace?.model,
             sourceImage.colorSpace?.copyICCData() == resultImage.colorSpace?.copyICCData()
         else { throw CompressionError.localized(.init("error.imagePreservation")) }
-        try validateMetadata(original, candidate)
+        if MediaInputInspector.savesCopy(input) {
+            let before = CGImageSourceCopyPropertiesAtIndex(original, 0, nil) as? [String: Any]
+            let after = CGImageSourceCopyPropertiesAtIndex(candidate, 0, nil) as? [String: Any]
+            guard
+                (before?[kCGImagePropertyOrientation as String] as? Int ?? 1)
+                    == (after?[kCGImagePropertyOrientation as String] as? Int ?? 1),
+                try type != UTType.tiff.identifier || identicalPixels(sourceImage, resultImage)
+            else { throw CompressionError.localized(.init("error.imagePreservation")) }
+        } else {
+            try validateMetadata(original, candidate)
+        }
+    }
+
+    private static func encodeStill(_ source: CGImageSource, image: CGImage, type: String, quality: Double, output: URL)
+        throws
+    {
+        let auxiliary = [
+            kCGImageAuxiliaryDataTypeDepth, kCGImageAuxiliaryDataTypeDisparity,
+            kCGImageAuxiliaryDataTypePortraitEffectsMatte, kCGImageAuxiliaryDataTypeHDRGainMap,
+        ]
+        guard image.bitsPerComponent == 8, image.colorSpace?.model == .rgb,
+            [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo),
+            !auxiliary.contains(where: { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, $0) != nil })
+        else { throw CompressionError.localized(.init("error.imageStructure")) }
+        guard !FileManager.default.fileExists(atPath: output.path),
+            let destination = CGImageDestinationCreateWithURL(output as CFURL, type as CFString, 1, nil)
+        else { throw CompressionError.localized(.init("error.imageFormat")) }
+        // ImageIO can fail to finalize AVIF at exactly 1.0.
+        let maximum = type == "public.avif" ? 0.99 : 1.0
+        let options: [CFString: Any] =
+            type == UTType.tiff.identifier
+            ? [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 8]]
+            : [kCGImageDestinationLossyCompressionQuality: min(maximum, max(0.1, quality))]
+        CGImageDestinationAddImageFromSource(destination, source, 0, options as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            throw CompressionError.localized(.init("error.imageWrite"))
+        }
+    }
+
+    // Compare decoded RGB samples without relying on padding bytes or row stride.
+    private static func identicalPixels(_ before: CGImage, _ after: CGImage) throws -> Bool {
+        func pixels(_ image: CGImage) throws -> Data {
+            guard let space = image.colorSpace,
+                let context = CGContext(
+                    data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                    bytesPerRow: image.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                let buffer = context.data
+            else { throw CompressionError.localized(.init("error.imageStructure")) }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return Data(bytes: buffer, count: context.bytesPerRow * image.height)
+        }
+        return try pixels(before) == pixels(after)
     }
 
     private static func load(_ url: URL) throws -> CGImageSource {

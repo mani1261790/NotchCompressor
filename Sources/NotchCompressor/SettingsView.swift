@@ -13,7 +13,7 @@ struct SettingsView: View {
     @State private var hasBattery = Battery.read() != nil
     @State private var showingDiagnostics = false
     @ObservedObject private var widgets = NotchWidgetsController.shared
-    @State private var category: SettingsCategory = .general
+    @State private var category: SettingsCategory = AppState.shared.settingsCategory
 
     var body: some View {
         HStack(spacing: 0) {
@@ -50,6 +50,7 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .frame(minWidth: 760, idealWidth: 820, minHeight: 580, idealHeight: 650)
+        .onChange(of: category) { _, value in AppState.shared.settingsCategory = value }
         .task {
             loginStatus = SMAppService.mainApp.status; await notifications.refresh()
         }
@@ -167,7 +168,7 @@ struct SettingsView: View {
                     )
                     .accessibilityLabel(L10n.text("image.jpegQualityLabel"))
                 } header: {
-                    Text("JPEG")
+                    Text("JPEG · HEIC · AVIF · JP2")
                 }
             }
             if category == .audio {
@@ -389,7 +390,7 @@ struct SettingsView: View {
     }
 }
 
-private enum SettingsCategory: String, CaseIterable, Identifiable {
+enum SettingsCategory: String, CaseIterable, Identifiable {
     case general = "settings.general"
     case notch = "widgets.title"
     case compression = "settings.video"

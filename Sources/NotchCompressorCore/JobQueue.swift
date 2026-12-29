@@ -10,13 +10,24 @@ public struct CompressionJob: Identifiable, Codable, Sendable {
     public var usesVisualEncoder: Bool { effectiveMediaKind != .audio && mode != .audio }
     public var modeTitle: String { effectiveMediaKind == .video ? mode.title : effectiveMediaKind.title }
     public var modeSymbol: String {
-        effectiveMediaKind == .image ? "photo" : (effectiveMediaKind == .audio ? "waveform" : mode.symbol)
+        if effectiveMediaKind == .document { return "doc" }
+        return effectiveMediaKind == .image ? "photo" : (effectiveMediaKind == .audio ? "waveform" : mode.symbol)
     }
+    public var savesCopy: Bool { MediaInputInspector.savesCopy(input) }
     public var settingsSummary: String {
+        let ext = input.pathExtension.lowercased()
+        if effectiveMediaKind == .document {
+            return ext == "pdf"
+                ? L10n.text("document.pdf")
+                : L10n.text("document.office", L10n.integer(Int(settings.effectiveImageQuality)))
+        }
+        if ["tif", "tiff"].contains(ext) { return L10n.text("image.tiff") }
         if effectiveMediaKind == .image {
             return input.pathExtension.lowercased() == "png"
                 ? L10n.text("image.pngLossless")
-                : L10n.text("image.jpegQuality", L10n.integer(Int(settings.effectiveImageQuality)))
+                : L10n.text(
+                    "image.jpegQuality",
+                    L10n.integer(min(ext == "avif" ? 99 : 100, Int(settings.effectiveImageQuality))))
         }
         if effectiveMediaKind == .audio {
             return L10n.text("audio.settingsSummary", L10n.integer(settings.effectiveStandaloneAudioKbps))
@@ -132,7 +143,7 @@ public final class JobQueue: ObservableObject {
         } catch { lowSpaceError = error.localizedDescription }
     }
     private func externalRetryJob(_ id: UUID) throws -> CompressionJob {
-        guard let job = jobs.first(where: { $0.id == id }), job.phase.isFinished,
+        guard let job = jobs.first(where: { $0.id == id }), job.phase.isFinished, !job.savesCopy,
             workers[id] == nil, !pendingRecoveries.contains(where: { $0.source == job.input })
         else { throw CompressionError.localized(.init("lowSpace.taskUnavailable")) }
         return job
@@ -579,7 +590,8 @@ public final class JobQueue: ObservableObject {
                         failureEvents.send(
                             FailureNotice(
                                 diskSpaceIssue: jobs[index].diskSpaceIssue,
-                                recoveryRequired: error is LowSpaceRecoveryRequired, jobID: job.id))
+                                recoveryRequired: error is LowSpaceRecoveryRequired, jobID: job.savesCopy ? nil : job.id
+                            ))
                     }
                     if error is CancellationError {
                         // Keep the stopped card visible above inactive cards instead of

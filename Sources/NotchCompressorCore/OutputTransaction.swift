@@ -9,6 +9,9 @@ final class OutputTransaction {
     let output: URL
 
     init(source: URL, estimatedBytes: Double, expected: Fingerprint? = nil) throws {
+        if LowSpaceWorkspace.current != nil && MediaInputInspector.savesCopy(source) {
+            throw CompressionError.localized(.init("lowSpace.taskUnavailable"))
+        }
         self.source = source
         fingerprint = try Fingerprint(source)
         if let expected, expected != fingerprint { throw CompressionError.localized(.init("error.changedRetry")) }

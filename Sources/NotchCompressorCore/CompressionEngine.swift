@@ -19,7 +19,7 @@ public enum JobPhase: String, Codable, Sendable {
 }
 
 public enum CompressionOutcome: String, Codable, Sendable {
-    case replaced, originalKept
+    case replaced, originalKept, copySaved
 }
 
 public struct CompressionResult: Codable, Sendable {
@@ -85,9 +85,9 @@ public struct CompressionEngine: Sendable {
         try Task.checkCancellation()
         update(.probing, 0, nil)
         let source = input.resolvingSymlinksInPath()
-        let candidateKind: MediaKind =
-            ["jpg", "jpeg", "png", "heic", "heif"].contains(source.pathExtension.lowercased())
-            ? .image : (source.pathExtension.lowercased() == "m4a" ? .audio : .video)
+        guard let candidateKind = MediaInputInspector.kind(for: source.pathExtension.lowercased()) else {
+            throw CompressionError.localized(.init("error.extension"))
+        }
         if let expected = MediaInputContext.expectedKind, expected != candidateKind {
             throw CompressionError.localized(.init("error.mediaMismatch"))
         }
@@ -95,7 +95,7 @@ public struct CompressionEngine: Sendable {
             return try await AudioCompressionEngine().compress(
                 input: source, mode: mode, settings: settings, update: update)
         }
-        if candidateKind == .image {
+        if candidateKind == .image || candidateKind == .document {
             return try await ImageCompressionEngine().compress(
                 input: source, mode: mode, settings: settings, update: update)
         }
@@ -172,7 +172,7 @@ public struct CompressionEngine: Sendable {
         }
     }
 
-    /// Both outcomes pass the same cancellation and source-change checks under the commit lock.
+    /// All outcomes pass the same cancellation and source-change checks under the commit lock.
     static func finalizeVerifiedOutput(
         _ staged: URL, original: URL, expected: Fingerprint,
         note: String?, noteMessage: LocalizedMessage? = nil
@@ -183,12 +183,46 @@ public struct CompressionEngine: Sendable {
         }
         let candidate = Int64(clamping: try Fingerprint(staged).size)
         let originalBytes = Int64(clamping: expected.size)
+        guard candidate > 0 else { throw CompressionError.localized(.init("error.read")) }
+        if candidate < originalBytes, MediaInputInspector.savesCopy(original) {
+            let copy = try publishCopy(staged, original: original)
+            return CompressionResult(
+                output: copy, originalBytes: originalBytes, outputBytes: candidate,
+                note: nil, outcome: .copySaved, candidateBytes: candidate,
+                noteMessage: .init("result.copySaved", copy.lastPathComponent))
+        }
         let keep = candidate >= originalBytes
         if !keep { _ = try replaceOriginal(staged, original: original, expected: expected) }
         return CompressionResult(
             output: original, originalBytes: originalBytes,
             outputBytes: keep ? originalBytes : candidate, note: note,
             outcome: keep ? .originalKept : .replaced, candidateBytes: candidate, noteMessage: noteMessage)
+    }
+
+    /// The file is fully written in a private directory on the same volume.
+    /// Never replace an existing sibling, even when two jobs finish together.
+    private static func publishCopy(_ staged: URL, original: URL) throws -> URL {
+        let base = original.deletingPathExtension().lastPathComponent
+        let folder = original.deletingLastPathComponent()
+        guard chmod(staged.path, 0o600) == 0 else { throw CompressionError.localized(.init("error.copyWrite")) }
+        let key = "com.apple.quarantine"
+        let length = getxattr(original.path, key, nil, 0, 0, 0)
+        if length > 0 {
+            var value = [UInt8](repeating: 0, count: length)
+            guard getxattr(original.path, key, &value, length, 0, 0) == length,
+                setxattr(staged.path, key, value, length, 0, 0) == 0
+            else { throw CompressionError.localized(.init("error.copyWrite")) }
+        } else if length < 0 && errno != ENOATTR && errno != ENOTSUP {
+            throw CompressionError.localized(.init("error.copyWrite"))
+        }
+        for index in 1...1000 {
+            let suffix = index == 1 ? "" : "-\(index)"
+            let target = folder.appendingPathComponent("\(base)-compressed\(suffix).\(original.pathExtension)")
+            try Task.checkCancellation()
+            if renamex_np(staged.path, target.path, UInt32(RENAME_EXCL)) == 0 { return target }
+            guard errno == EEXIST else { break }
+        }
+        throw CompressionError.localized(.init("error.copyWrite"))
     }
 
     static func validateOutput(original: MediaInfo, output: MediaInfo, mode: CompressionMode) throws {

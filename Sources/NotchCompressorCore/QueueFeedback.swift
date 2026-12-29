@@ -2,6 +2,8 @@ import Foundation
 
 public struct CompletionNotice: Equatable, Sendable {
     public private(set) var count = 0
+    public private(set) var copies: [URL] = []
+    public var copyCount: Int { copies.count }
     public private(set) var originalKeptCount = 0
     public private(set) var originalBytes: Int64 = 0
     public private(set) var outputBytes: Int64 = 0
@@ -9,6 +11,7 @@ public struct CompletionNotice: Equatable, Sendable {
     public init() {}
     public mutating func include(_ result: CompressionResult) {
         count += 1
+        if result.effectiveOutcome == .copySaved { copies.append(result.output) }
         if result.effectiveOutcome == .originalKept { originalKeptCount += 1 }
         originalBytes += result.originalBytes
         outputBytes += result.outputBytes
@@ -24,7 +27,9 @@ public struct CompletionNotice: Equatable, Sendable {
             ? L10n.text("completion.saved", bytes)
             : savedBytes < 0 ? L10n.text("completion.grew", bytes) : L10n.text("completion.unchanged")
         let retained = originalKeptCount == 0 ? "" : L10n.text("completion.retained", L10n.integer(originalKeptCount))
-        return L10n.text("completion.summary", L10n.integer(count), sizeTransition, difference) + retained
+        return L10n.text(
+            "completion.summary", L10n.integer(count), sizeTransition,
+            copyCount > 0 ? L10n.text("completion.copies", L10n.integer(copyCount)) : difference) + retained
     }
 }
 

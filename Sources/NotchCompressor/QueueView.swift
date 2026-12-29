@@ -78,6 +78,11 @@ struct QueueView: View {
                     Label(notice.text, systemImage: "checkmark.circle")
                         .font(.callout).accessibilityLabel(notice.text)
                     Spacer()
+                    if !notice.copies.isEmpty {
+                        IconControl(title: L10n.text("queue.showCopies"), symbol: "folder") {
+                            NSWorkspace.shared.activateFileViewerSelecting(notice.copies)
+                        }
+                    }
                     IconControl(title: L10n.text("queue.dismissResult"), symbol: "xmark") { queue.dismissCompletion() }
                 }.padding(.horizontal, 24).padding(.vertical, 12)
             }
@@ -264,7 +269,7 @@ private struct JobRow: View {
                     }
                 }.fixedSize()
             }
-            if job.effectiveMediaKind == .image && job.phase == .encoding {
+            if [.image, .document].contains(job.effectiveMediaKind) && job.phase == .encoding {
                 ProgressView().controlSize(.small)
             } else if job.effectiveMediaKind != .image && (job.phase == .encoding || job.phase == .paused) {
                 HStack(spacing: 12) {
@@ -286,9 +291,6 @@ private struct JobRow: View {
                     )
                     .foregroundStyle(result.savedFraction >= 0 ? Color.green : Color.orange)
                 }.font(.callout)
-                if result.effectiveOutcome == .originalKept {
-                    Text(result.completionMessage ?? "").font(.caption).foregroundStyle(.secondary)
-                }
                 if result.savedFraction < 0 {
                     Text(L10n.text("queue.larger")).font(.caption).foregroundStyle(.secondary)
                 }
@@ -300,7 +302,7 @@ private struct JobRow: View {
             if let message = job.displayMessage {
                 Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
-            if job.diskSpaceIssue != nil {
+            if job.diskSpaceIssue != nil && !job.savesCopy {
                 Button {
                     choosingDisk = true
                 } label: {

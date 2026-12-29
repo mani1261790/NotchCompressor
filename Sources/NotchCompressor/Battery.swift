@@ -2,7 +2,7 @@ import IOKit.ps
 import SwiftUI
 import NotchCompressorCore
 
-struct Battery {
+struct Battery: Equatable {
     let percent: Int
     let charging: Bool
 

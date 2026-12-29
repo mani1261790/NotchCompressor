@@ -44,6 +44,7 @@ public struct NowPlayingTrack: Equatable, Sendable {
 /// Debounce entry and tolerate briefly crossing the expanded panel boundary.
 public struct NotchHoverState {
     public private(set) var expanded = false
+    public var awaitingExpansion: Bool { !expanded && enteredAt != nil }
     private var enteredAt: TimeInterval?
     private var exitedAt: TimeInterval?
     public init() {}
