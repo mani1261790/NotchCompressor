@@ -11,6 +11,8 @@
 
 PDFの軽量版は閲覧用です。画質、文字間隔、注釈の外観などが変わる場合があります。署名・暗号化付き文書、フォーム付きPDF、マクロ付きOffice文書などは対象外です。画像の書き出し対応はmacOSによって異なります。
 
+追加11形式では、空き容量不足の通知に外付けディスクの案内が表示されても、この方法では再試行できません。原本のあるディスクに空きを確保し、キューから再試行してください。ファイル名が非常に長い場合は、軽量版の名前が長さの上限に収まるよう、原本の名前を短くしてから追加してください。
+
 Apple Silicon搭載のMac、macOS 14以降に対応します。日英のDMGには同じアプリが入っています。ノッチのボタンにポインタを置くと、別のアプリからキーボードフォーカスが一時的に移る場合があります。
 
 ## English
@@ -23,5 +25,7 @@ Apple Silicon搭載のMac、macOS 14以降に対応します。日英のDMGに�
 - Fixed Shuffle Library stopping after one song and resuming with shuffle off. Paused library tracks resume in place and upcoming songs are shuffled. Albums advance in disc and track order while the Music widget is enabled.
 
 Smaller PDFs are intended for viewing. Image quality, text spacing and annotation appearance may change. Signed or encrypted documents, PDF forms and macro-enabled Office files are unsupported. Image export depends on macOS.
+
+For the 11 new formats, the low-space notification may suggest using an external workspace. This option is unavailable for copies. Free space on the original drive and retry from the queue. Very long filenames may also need shortening to leave room for the copy suffix.
 
 Requires Apple Silicon and macOS 14 or later. Both DMGs contain the same app. Hovering over a notch button can temporarily move keyboard focus away from another app.

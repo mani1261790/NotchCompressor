@@ -4,7 +4,7 @@
 
 [日本語](README.md)
 
-Drop videos, images and audio near the notch to compress them on your Mac. The development build also supports PDFs, Office and OpenDocument files.
+Drop videos, images, audio, PDFs, Office documents and OpenDocument files near the notch to compress them on your Mac.
 
 When you drop only videos, you can choose from three areas.
 
@@ -15,13 +15,15 @@ When you drop only videos, you can choose from three areas.
 
 The drop panel expands when you drag files toward it. Drop multiple videos together, or add more while compression is running. Open the queue from the menu bar to check progress, or use **+** or ⌘O to open the file picker. If you select only videos, you can choose the compression mode there.
 
-**Only smaller videos that pass validation replace the originals.** The app writes temporary output and decodes the entire result before replacing the original at the same location, preserving the MOV/MP4/M4V container. Failure, cancellation, no size reduction, or a changed original keeps the original. After replacement, the uncompressed original is no longer available; keep a separate copy if needed.
+**Videos, JPEG, PNG and AAC M4A replace the originals only if the output is smaller and passes validation.** Documents, HEIC, AVIF, JP2 and TIFF are saved as separate copies.
+
+For video, the app writes temporary output and decodes the entire result before replacing the original at the same location, preserving the MOV/MP4/M4V container. Failure, cancellation, no size reduction, or a changed original keeps the original. After replacement, the uncompressed original is no longer available; keep a separate copy if needed.
 
 ## Install on Apple Silicon
 
 Requires macOS 14 or later and Apple Silicon.
 
-1. Download `NotchCompressor-0.4.0-arm64-en.dmg` from the [0.4.0 release](https://github.com/mani1261790/NotchCompressor/releases/tag/v0.4.0).
+1. Download `NotchCompressor-0.5.0-arm64-en.dmg` from the [0.5.0 release](https://github.com/mani1261790/NotchCompressor/releases/tag/v0.5.0).
 2. Open the DMG and drag `NotchCompressor.app` to Applications.
 3. Open the app from Applications. It runs in the menu bar and near the notch.
 
@@ -29,9 +31,9 @@ The published app and DMG are Developer ID signed and notarized by Apple. No qua
 
 The app supports Japanese and English. The two DMGs have different installer instructions but contain the same app. The interface follows the macOS per-app language preference; restart the app after changing it.
 
-Alpha.1 does not support automatic updates: install the latest version manually using the DMG. Alpha.2 can check for updates from Settings or the menu bar. Automatic checks are on for new installations. Existing preferences are preserved.
+**Upgrading from 0.4.0 or earlier requires a one-time manual installation.** Finish all jobs and quit the old version before replacing it with the app from the DMG. The app identifier has changed. Check your login item setting and grant Music or notification permissions again if prompted.
 
-If alpha.2 stays open after you choose Install and Relaunch, close Settings and choose Quit NotchCompressor from the app menu. The update will finish and relaunch the app. This issue is fixed in 0.1.0.
+Check for future updates from Settings or the menu bar. Automatic checks are on for new installations.
 
 ## Images, audio, and notch widgets
 
@@ -41,7 +43,7 @@ Click × within three seconds to undo a compression drop. To share originals, pa
 
 The notch can show the clock, Apple Music controls, and built-in battery status. Turning off hover expansion keeps always-visible widgets and file drops available. Music access is requested when you connect. Shuffle Library turns on song shuffle in Music for continuous playback. Resuming a paused library track from the notch keeps your position and shuffles the upcoming songs. Music handles playlist order. For albums, NotchCompressor checks for completed plays and advances in disc and track order while the Music widget is enabled.
 
-### Documents and still images in the development build
+### Documents and additional still image formats
 
 Drop files on the notch or use ⌘O. For these 11 formats, a smaller verified copy appears next to the original as `Report-compressed.docx`, with a number starting at `-2` if needed. Reveal copies in Finder from the completion summary. Copies require additional disk space. External workspace retries are unavailable for these formats.
 
@@ -107,7 +109,7 @@ Low-space mode backs up the original to the external disk before returning the c
 
 Switching apps, closing the queue window, locking the screen, or turning off the display does not cancel compression. Active processing suppresses App Nap and idle sleep without preventing display sleep. The assertion is released when every task is paused or work finishes. System sleep pauses processing; waking removes only that sleep pause. Manually paused tasks stay paused. If the destination becomes inaccessible, the original is kept and recovery advice is shown. After logout, restart, or quitting, unfinished tasks must restart from the beginning. Quitting with unfinished work asks for confirmation and waits for cancellation.
 
-## Supported files and recovery
+## Video requirements and recovery
 
 - Local MOV, MP4, and M4V files with one supported video track and at most one audio track.
 - Video compression supports opaque, 8-bit SDR video. Audio compression supports mono or stereo audio.
