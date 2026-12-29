@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import OSLog
 import SwiftUI
 import NotchCompressorCore
@@ -155,11 +156,23 @@ private final class NotchPanel: NSPanel {
 final class NotchPanelController {
     private let log = Logger(subsystem: "io.github.mani1261790.NotchCompressor", category: "Drag")
     private var lastPhase = ""
-    private var lastLoggedPasteboard = NSPasteboard(name: .drag).changeCount
     private let panel: NSPanel
     private let presentation = DropPresentation()
     private let host: DropHostingView
     private var timer: Timer?
+    private var monitors = [Any]()
+    private var subscriptions = Set<AnyCancellable>()
+    private var lastDragUpdate: TimeInterval = 0
+    private var hoverTriggers = [CGRect]()
+    private var widgetLayout: WidgetLayout?
+
+    private struct WidgetLayout: Equatable {
+        let persistent: Bool
+        let background: Bool
+        let sideWidth: CGFloat
+        let hoverEnabled: Bool
+    }
+
     private var collapseTask: Task<Void, Never>?
     private var pendingReceipts: [DropReceipt] = []
     private var feedbackTask: Task<Void, Never>?
@@ -191,6 +204,7 @@ final class NotchPanelController {
         panel.isMovableByWindowBackground = false
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
+        panel.ignoresMouseEvents = true
         panel.acceptsMouseMovedEvents = true
         panel.contentView = host
         host.onEnd = { [weak self] in
@@ -218,13 +232,95 @@ final class NotchPanelController {
             self.nativeDrop.entered()
             self.expand(on: screen)
         }
-        collapse()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.update() }
+        // NSEvent delivers the app's own events and other apps' events via
+        // separate monitors. Finder may switch into a tracking loop immediately
+        // after mouse-down, so arm the fallback before the first drag event.
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp]
+        if let global = NSEvent.addGlobalMonitorForEvents(
+            matching: mask,
+            handler: { [weak self] event in
+                self?.mouseEvent(event)
+            })
+        {
+            monitors.append(global)
         }
-        if let timer { RunLoop.main.add(timer, forMode: .common) }
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: mask,
+            handler: { [weak self] event in
+                self?.mouseEvent(event)
+                return event
+            })
+        {
+            monitors.append(local)
+        }
+
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .merge(with: NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshLayout(displaysChanged: true) }
+            .store(in: &subscriptions)
+        // objectWillChange is sent before the new values are installed.
+        widgets.objectWillChange.receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshLayout() }
+            .store(in: &subscriptions)
+        refreshLayout(displaysChanged: true)
     }
-    deinit { timer?.invalidate() }
+
+    deinit {
+        timer?.invalidate()
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
+    }
+
+    private func refreshLayout(displaysChanged: Bool = false) {
+        let next = WidgetLayout(
+            persistent: widgets.hasPersistentContent,
+            background: widgets.showIdleBackground && widgets.hasVisibleContent,
+            sideWidth: widgets.preferredSideWidth, hoverEnabled: widgets.expandOnHover && widgets.hasDashboard)
+        guard displaysChanged || widgetLayout != next else { return }
+        widgetLayout = next
+        if displaysChanged {
+            hoverTriggers = NSScreen.screens.map { geometry(on: $0).collapsed.insetBy(dx: -20, dy: 0) }
+        }
+        if presentation.visible {
+            if let screen = panel.screen { applyLayout(geometry(on: screen), on: screen) }
+        } else if collapseTask == nil {
+            finishCollapse()
+        }
+        update()
+    }
+
+    private func mouseEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown:
+            setTracking(true)
+        case .leftMouseDragged:
+            // Sample a fast approach sooner than the periodic tracking fallback.
+            guard event.timestamp - lastDragUpdate >= 1.0 / 60 else { return }
+            lastDragUpdate = event.timestamp
+            update()
+        case .leftMouseUp:
+            update(released: true)
+        case .mouseMoved:
+            guard timer == nil, widgetLayout?.hoverEnabled == true else { return }
+            let point = NSEvent.mouseLocation
+            if hoverTriggers.contains(where: { $0.containsIncludingEdges(point) }) { update() }
+        default: break
+        }
+    }
+
+    private func setTracking(_ needed: Bool) {
+        guard needed else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 0.06, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.update() }
+        }
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
 
     private func geometry(on screen: NSScreen) -> NotchGeometry {
         let notchWidth = (screen.auxiliaryTopRightArea?.minX ?? 0) - (screen.auxiliaryTopLeftArea?.maxX ?? 0)
@@ -309,26 +405,33 @@ final class NotchPanelController {
     }
 
     private func collapse() {
-        guard collapseTask == nil else { return }
+        // Finder hit-tests on movement. Keep the canvas available through
+        // a drag exit so a single move back can deliver draggingEntered.
+        let ignoreMouse = !drag.active
+        if panel.ignoresMouseEvents != ignoreMouse {
+            panel.ignoresMouseEvents = ignoreMouse
+            if !presentation.visible && collapseTask == nil { updatePanelVisibility() }
+        }
+        guard presentation.visible, collapseTask == nil else { return }
         releaseButtonCursor()
-        panel.ignoresMouseEvents = true
         host.resetDrop()
-        if presentation.visible {
-            // Set the true idle destination before starting the closing spring.
-            if let screen = panel.screen { applyLayout(geometry(on: screen), on: screen) }
-            presentation.visible = false
-            collapseTask = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
-                guard let self else { return }
-                collapseTask = nil
-                finishCollapse()
-            }
-        } else {
+        // Set the true idle destination before starting the closing spring.
+        if let screen = panel.screen { applyLayout(geometry(on: screen), on: screen) }
+        presentation.visible = false
+        collapseTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            guard let self else { return }
+            collapseTask = nil
             finishCollapse()
         }
     }
 
     private func finishCollapse() {
+        // Opacity alone leaves the dashboard clock and receipt timelines alive.
+        // Keep the closing content only until the spring has settled.
+        if presentation.showingWidgets { presentation.showingWidgets = false }
+        if presentation.receipt != nil { presentation.receipt = nil }
+        if presentation.undone { presentation.undone = false }
         guard
             let screen = panel.screen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
                 ?? NSScreen.screens.first
@@ -337,7 +440,11 @@ final class NotchPanelController {
         }
         let geometry = geometry(on: screen)
         applyLayout(geometry, on: screen)
-        if widgets.hasPersistentContent || (widgets.showIdleBackground && widgets.hasVisibleContent) {
+        updatePanelVisibility()
+    }
+
+    private func updatePanelVisibility() {
+        if drag.active || widgets.hasPersistentContent || (widgets.showIdleBackground && widgets.hasVisibleContent) {
             if !panel.isVisible { panel.orderFrontRegardless() }
         } else if panel.isVisible {
             panel.orderOut(nil)
@@ -386,21 +493,29 @@ final class NotchPanelController {
             prepareExpansionLayout(geometry, on: screen)
         }
         if presentation.showingWidgets != information { presentation.showingWidgets = information }
-        panel.ignoresMouseEvents = false
+        setTracking(true)
+        if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
         if !panel.isVisible { panel.orderFrontRegardless() }
         if !presentation.visible { presentation.visible = true }
     }
 
-    private func update() {
+    private func update(released: Bool = false) {
         let pointer = NSEvent.mouseLocation
-        let pasteboard = NSPasteboard(name: .drag)
-        let leftDown = NSEvent.pressedMouseButtons & 1 != 0
-        let hasFiles = pasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-        if lastLoggedPasteboard != pasteboard.changeCount {
-            lastLoggedPasteboard = pasteboard.changeCount
-            log.notice("Drag pasteboard changed; leftDown=\(leftDown), files=\(hasFiles)")
+        let leftDown = !released && NSEvent.pressedMouseButtons & 1 != 0
+        defer {
+            // Keep tracking for stationary providers, hover dwell, the cursor
+            // over controls and the native mouse-up handoff. Idle has no timer.
+            setTracking(leftDown || presentation.visible || hover.awaitingExpansion)
         }
-        drag.update(changeCount: pasteboard.changeCount, leftButtonDown: leftDown, hasFiles: hasFiles)
+        if leftDown {
+            let pasteboard = NSPasteboard(name: .drag)
+            // URL promises may resolve while the generation is unchanged.
+            let count = pasteboard.changeCount
+            let files = pasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+            drag.update(changeCount: count, leftButtonDown: true, hasFiles: files)
+        } else {
+            drag.end()
+        }
         // The queue can reset the cursor without a new mouse-enter event.
         let local = CGPoint(x: pointer.x - panel.frame.minX, y: panel.frame.maxY - pointer.y)
         if presentation.visible && !panel.ignoresMouseEvents && !drag.active && panel.frame.contains(pointer)
@@ -417,7 +532,7 @@ final class NotchPanelController {
         }
         // Once AppKit owns the drag, its sender pasteboard is authoritative.
         // Global polling must not overwrite it with an older drag pasteboard.
-        if drag.active { host.updateContent(pasteboard) }
+        if drag.active { host.updateContent(NSPasteboard(name: .drag)) }
         let screens = NSScreen.screens
         guard let screenIndex = NotchGeometry.screenIndex(containing: pointer, frames: screens.map(\.frame))
         else { hover.reset(); collapse(); return }
@@ -445,9 +560,7 @@ final class NotchPanelController {
                 hover.reset(); collapse(); return
             }
             let trigger = geometry.collapsed.insetBy(dx: -20, dy: 0)
-            let inTrigger =
-                pointer.x >= trigger.minX && pointer.x <= trigger.maxX
-                && pointer.y >= trigger.minY && pointer.y <= trigger.maxY
+            let inTrigger = trigger.containsIncludingEdges(pointer)
             hover.update(
                 insideTrigger: inTrigger,
                 insidePanel: presentation.visible && presentation.showingWidgets
@@ -476,5 +589,11 @@ extension NSScreen {
         return CGRect(
             x: left.maxX, y: frame.maxY - safeAreaInsets.top,
             width: right.minX - left.maxX, height: safeAreaInsets.top)
+    }
+}
+
+private extension CGRect {
+    func containsIncludingEdges(_ point: CGPoint) -> Bool {
+        point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY
     }
 }

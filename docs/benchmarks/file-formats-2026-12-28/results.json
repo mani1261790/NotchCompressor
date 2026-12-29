@@ -1,0 +1,532 @@
+{
+  "texture.jpg": {
+    "original": 309735,
+    "candidate": 279174,
+    "reduction": 9.9
+  },
+  "compact.jpg": {
+    "original": 80372,
+    "candidate": 151435,
+    "reduction": -88.4
+  },
+  "diagram.png": {
+    "original": 3527,
+    "candidate": 3131,
+    "reduction": 11.2
+  },
+  "texture.heic": {
+    "original": 854894,
+    "candidate": 160318,
+    "reduction": 81.2
+  },
+  "texture.avif": {
+    "original": 305216,
+    "candidate": 86531,
+    "reduction": 71.6
+  },
+  "texture.jp2": {
+    "original": 1368452,
+    "candidate": 1015911,
+    "reduction": 25.8
+  },
+  "texture.tif": {
+    "original": 6480140,
+    "candidate": 5464220,
+    "reduction": 15.7
+  },
+  "compact.pdf": {
+    "original": 83087,
+    "candidate": 83438,
+    "reduction": -0.4,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "targeted/compact.pdf": {
+    "original": 83087,
+    "candidate": 154270,
+    "reduction": -85.7,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "lossless.pdf": {
+    "original": 5444955,
+    "candidate": 5445309,
+    "reduction": -0.0,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "targeted/lossless.pdf": {
+    "original": 5444955,
+    "candidate": 264584,
+    "reduction": 95.1,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "photo.pdf": {
+    "original": 312452,
+    "candidate": 312803,
+    "reduction": -0.1,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "targeted/photo.pdf": {
+    "original": 312452,
+    "candidate": 282009,
+    "reduction": 9.7,
+    "differences": [],
+    "imagesBefore": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ],
+    "imagesAfter": [
+      [
+        [
+          1800,
+          1200,
+          [
+            60.0,
+            130.0,
+            540.0,
+            450.0
+          ]
+        ]
+      ]
+    ]
+  },
+  "text.pdf": {
+    "original": 2370,
+    "candidate": 2699,
+    "reduction": -13.9,
+    "differences": [],
+    "imagesBefore": [
+      []
+    ],
+    "imagesAfter": [
+      []
+    ]
+  },
+  "photo.docx": {
+    "original": 342740,
+    "candidate": 314808,
+    "reduction": 8.1,
+    "changed": [
+      "word/media/image1.jpg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1500,
+            1000,
+            [
+              99.05000305175781,
+              184.0,
+              459.04998779296875,
+              424.0
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1500,
+            1000,
+            [
+              99.05000305175781,
+              184.0,
+              459.04998779296875,
+              424.0
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "photo.odp": {
+    "original": 405808,
+    "candidate": 375167,
+    "reduction": 7.6,
+    "changed": [
+      "Pictures/1000000000000708000004B0CCB4F533.jpg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1800,
+            1200,
+            [
+              54.0,
+              100.77200317382812,
+              665.9719848632812,
+              508.7340087890625
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1800,
+            1200,
+            [
+              54.0,
+              100.77200317382812,
+              665.9719848632812,
+              508.7340087890625
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "photo.ods": {
+    "original": 390364,
+    "candidate": 359707,
+    "reduction": 7.9,
+    "changed": [
+      "Pictures/1000000000000708000004B0CCB4F533.jpg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1500,
+            1000,
+            [
+              54.0,
+              129.77076721191406,
+              413.97198486328125,
+              369.75177001953125
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1500,
+            1000,
+            [
+              54.0,
+              129.77076721191406,
+              413.97198486328125,
+              369.75177001953125
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "photo.odt": {
+    "original": 350812,
+    "candidate": 320155,
+    "reduction": 8.7,
+    "changed": [
+      "Pictures/1000000000000708000004B0CCB4F533.jpg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1500,
+            1000,
+            [
+              99.05000305175781,
+              184.0,
+              459.04998779296875,
+              424.0
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1500,
+            1000,
+            [
+              99.05000305175781,
+              184.0,
+              459.04998779296875,
+              424.0
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "photo.pptx": {
+    "original": 338742,
+    "candidate": 310810,
+    "reduction": 8.2,
+    "changed": [
+      "ppt/media/image1.jpg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1800,
+            1200,
+            [
+              54.0,
+              100.77200317382812,
+              665.9719848632812,
+              508.7340087890625
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1800,
+            1200,
+            [
+              54.0,
+              100.77200317382812,
+              665.9719848632812,
+              508.7340087890625
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "photo.xlsx": {
+    "original": 311640,
+    "candidate": 283708,
+    "reduction": 9.0,
+    "changed": [
+      "xl/media/image1.jpeg"
+    ],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        [
+          [
+            1500,
+            1000,
+            [
+              54.0,
+              133.3707733154297,
+              413.97198486328125,
+              373.3517761230469
+            ]
+          ]
+        ]
+      ],
+      "imagesAfter": [
+        [
+          [
+            1500,
+            1000,
+            [
+              54.0,
+              133.3707733154297,
+              413.97198486328125,
+              373.3517761230469
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "text.docx": {
+    "original": 36817,
+    "candidate": 36817,
+    "reduction": 0.0,
+    "changed": [],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        []
+      ],
+      "imagesAfter": [
+        []
+      ]
+    }
+  },
+  "text.pptx": {
+    "original": 32956,
+    "candidate": 32956,
+    "reduction": 0.0,
+    "changed": [],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        []
+      ],
+      "imagesAfter": [
+        []
+      ]
+    }
+  },
+  "text.xlsx": {
+    "original": 4906,
+    "candidate": 4906,
+    "reduction": 0.0,
+    "changed": [],
+    "render": {
+      "differences": [],
+      "imagesBefore": [
+        []
+      ],
+      "imagesAfter": [
+        []
+      ]
+    }
+  }
+}

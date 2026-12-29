@@ -3,10 +3,11 @@ import ImageIO
 import UniformTypeIdentifiers
 
 public enum MediaKind: String, Codable, Sendable, CaseIterable {
-    case video, image, audio
+    case video, image, audio, document
 
     public func accepts(_ mode: CompressionMode) -> Bool {
         switch self {
+        case .document: mode == .both
         case .video: true
         case .image: mode != .audio
         case .audio: mode != .video
@@ -15,6 +16,7 @@ public enum MediaKind: String, Codable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
+        case .document: L10n.text("media.document")
         case .video: L10n.text("media.video")
         case .image: L10n.text("media.image")
         case .audio: L10n.text("media.audio")
@@ -64,9 +66,6 @@ public struct InputBatch: Sendable {
                 guard enabledKinds.contains(input.kind) else {
                     throw CompressionError.localized(.init("error.mediaUnavailable", input.kind.title))
                 }
-                if input.kind == .image, !["jpg", "jpeg", "png"].contains(input.url.pathExtension.lowercased()) {
-                    throw CompressionError.localized(.init("error.imageFormat"))
-                }
                 batch.accepted.append(input)
                 await onAccepted?(input)
             } catch is CancellationError {
@@ -82,14 +81,35 @@ public struct InputBatch: Sendable {
 }
 
 public enum MediaInputInspector {
-    public static let candidateExtensions = ["mov", "mp4", "m4v", "jpg", "jpeg", "png", "heic", "heif", "m4a"]
+    static let copyImageExtensions = ["heic", "avif", "tif", "tiff", "jp2"]
+    static let imageExtensions = ["jpg", "jpeg", "png"] + copyImageExtensions
+    static let documentExtensions = ["pdf", "docx", "pptx", "xlsx", "odt", "odp", "ods"]
+    public static let candidateExtensions = ["mov", "mp4", "m4v", "m4a"] + imageExtensions + documentExtensions
+
+    static func savesCopy(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        return documentExtensions.contains(ext) || copyImageExtensions.contains(ext)
+    }
+
+    static func kind(for ext: String) -> MediaKind? {
+        if imageExtensions.contains(ext) { return .image }
+        if documentExtensions.contains(ext) { return .document }
+        if ext == "m4a" { return .audio }
+        return ["mov", "mp4", "m4v"].contains(ext) ? .video : nil
+    }
 
     public static func inspect(_ url: URL, toolsDirectory: String? = nil) async throws -> InspectedInput {
         // Validate cloud availability before opening any bytes or resolving input.
         let size = try InputFile.validate(url, extensions: candidateExtensions)
         let source = url.standardizedFileURL.resolvingSymlinksInPath()
         let ext = source.pathExtension.lowercased()
-        if ["jpg", "jpeg", "png", "heic", "heif"].contains(ext) {
+        if documentExtensions.contains(ext) {
+            return try await Task.detached(priority: .utility) {
+                try DocumentCompressionWorker.checkHeader(source, size: size)
+                return InspectedInput(url: source, kind: .document, bytes: size)
+            }.value
+        }
+        if imageExtensions.contains(ext) {
             guard size <= 128 * 1024 * 1024 else { throw CompressionError.localized(.init("error.imageTooLarge")) }
             return try await Task.detached(priority: .utility) {
                 guard let image = CGImageSourceCreateWithURL(source as CFURL, nil),

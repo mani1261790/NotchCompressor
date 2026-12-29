@@ -72,7 +72,7 @@
 "error.dimensions" = "映像サイズを正しく読み取れませんでした。";
 "error.engineInstall" = "圧縮エンジンが見つかりません。アプリを再インストールしてください。";
 "error.engineBuild" = "圧縮エンジンが見つかりません。ビルド手順を確認してください。";
-"error.extension" = "対応する動画・JPEG・PNG・AAC音声のM4Aを選択してください。";
+"error.extension" = "対応する動画・画像・AAC音声のM4A・PDF・Office文書・OpenDocumentを選択してください。";
 "error.regularFile" = "通常のファイルを選択してください。フォルダーには対応していません。";
 "error.cloud" = "iCloud上のファイルです。Finderで「今すぐダウンロード」してから再度ドロップしてください。";
 "error.read" = "ファイルを読み取れません。権限とダウンロード状態を確認してください。";
@@ -143,19 +143,20 @@
 "queue.background" = "画面を閉じても処理は続きます。実行中は自動スリープを抑止します。";
 "queue.sleepHelp" = "画面の消灯は妨げません。スリープ中は処理を一時停止します。ログアウトやアプリ終了で処理セッションは終了します。";
 "queue.orderHelp" = "空き枠で実行できるファイルから開始します。実行中以外のカードはドラッグで並べ替え・個別に除外できます。";
+"queue.showCopies" = "軽量版をFinderに表示";
 "queue.dismissResult" = "完了表示を閉じる";
 "ui.close" = "閉じる";
 "queue.missingEngine" = "圧縮エンジンが不足しています。アプリを再インストールしてください。";
-"queue.dropChoice" = "ドロップする場所で、圧縮方法を選べます";
-"queue.zones" = "左：映像・画像　中央：自動　右：音声";
-"queue.replaceHint" = "容量が減り、検証に成功した場合だけ元ファイルを置き換えます。";
+"queue.dropChoice" = "動画はドロップする場所で圧縮方法を選べます";
+"queue.zones" = "画像・音声・PDF・Office・OpenDocumentや、複数の種類をまとめた場合は自動で判別します。";
+"queue.replaceHint" = "小さくなった場合、文書とHEIC・AVIF・TIFF・JP2は別名で保存し、動画・M4A・JPEG・PNGは置き換えます。";
 "queue.clear" = "終了した項目を消す（ファイルは残ります）";
 "queue.clearHelp" = "履歴だけを消します。ファイルは削除しません。";
 "queue.stopping" = "停止中…";
 "queue.larger" = "圧縮前よりファイル容量が増えました。";
 "queue.pausedHint" = "アプリを開いたままなら、途中から再開できます。終了すると途中データは破棄されます。";
 "queue.openFolder" = "保存先フォルダを開く";
-"queue.revealInput" = "入力ファイルをFinderに表示";
+"queue.revealInput" = "Finderに表示";
 "queue.revealOutput" = "圧縮したファイル";
 "queue.reorder" = "ドラッグで並べ替え";
 "queue.resume" = "途中から再開";
@@ -166,13 +167,13 @@
 "queue.remove" = "キューから外す（ファイルは残ります）";
 "app.settings" = "設定…";
 "app.checkUpdates" = "アップデートを確認…";
-"app.zones" = "左：映像・画像　中央：自動　右：音声";
-"app.replace" = "容量が減り、検証に成功した場合に元ファイルを置き換え";
+"app.zones" = "画像・音声・PDF・Office・OpenDocumentや、複数の種類をまとめた場合は自動で判別します。";
+"app.replace" = "文書とHEIC・AVIF・TIFF・JP2は別名保存、他は置換";
 "app.quit" = "NotchCompressorを終了";
 "app.quitTitle" = "圧縮を中止して終了しますか？";
 "app.keepRunning" = "処理を続ける";
 "app.cancelQuit" = "中止して終了";
-"notch.dropHint" = "ドロップして圧縮・容量削減と検証に成功した場合に置き換え";
+"notch.dropHint" = "ドロップして圧縮・検証後に小さくなった場合のみ保存";
 "notch.keepAudio" = "音声はそのまま";
 "notch.keepVideo" = "映像はそのまま";
 "notch.both" = "種類に合わせて圧縮";
@@ -215,7 +216,7 @@
 "settings.videoCopyAudio" = "映像・画像（動画の音声は保持）";
 "settings.compressBoth" = "自動（動画は映像＋音声）";
 "settings.audioCopyVideo" = "音声を再圧縮／映像はそのまま";
-"settings.targetHint" = "動画だけをドラッグしたときは、この3領域から選べます。画像・音声ファイル・種類が混在する場合は、種類に合った1つの領域を表示します。変更しない動画トラックは再圧縮せず保持します。";
+"settings.targetHint" = "動画だけをドラッグしたときは、この3領域から選べます。文書・画像・音声や、種類が混在する場合は、種類に合った1つの領域を表示します。変更しない動画トラックは再圧縮せず保持します。";
 "settings.target" = "何を圧縮するか";
 "settings.hevc" = "HEVC（H.265）・Macのハードウェアで変換";
 "settings.resolution" = "解像度は維持します。フレームレートは「処理速度」で選択できます。既存の設定・投入済み動画は従来のfps設定を保持します。";
@@ -234,7 +235,7 @@
 "settings.startup" = "起動";
 "settings.notify" = "圧縮の完了・失敗を通知";
 "settings.notifications" = "通知";
-"settings.saveHint" = "同じファイル名・場所・拡張子で保存します。失敗・キャンセル時は元ファイルを保持します。置き換え後、圧縮前のファイルは残りません。";
+"settings.saveHint" = "文書とHEIC・AVIF・TIFF・JP2は原本の隣に別名で保存します。動画・M4A・JPEG・PNGは置き換え後に原本が残りません。失敗・キャンセル時や容量が減らない場合は変更しません。";
 "settings.save" = "保存";
 "settings.autoUpdate" = "アップデートを自動で確認";
 "settings.updateHint" = "インストール前に確認します。圧縮・待機・一時停止中は、キューが空になるまで更新を待ちます。";
@@ -279,16 +280,16 @@
 "error.imageTooLarge" = "この画像は処理できるサイズの上限を超えています（32メガピクセル・128 MBまで）。";
 "error.imageWrite" = "画像を書き出せませんでした。保存先の空き容量とアクセス権を確認してください。";
 "error.imagePreservation" = "画像の色や撮影情報を保持できなかったため、元ファイルを残しました。";
-"error.imageHelper" = "画像処理ツールが見つかりません。アプリを再インストールしてください。";
+"error.imageHelper" = "画像・文書処理ツールが見つかりません。アプリを再インストールしてください。";
 "input.visual" = "映像・画像";
 "input.auto" = "自動";
-"image.jpegQuality" = "JPEG品質 %@・寸法を維持";
-"image.jpegQualityLabel" = "JPEGの品質";
-"image.qualityHint" = "初期値は85。数値を下げると小さくなりやすくなりますが、細部が失われます。容量の削減率ではありません。次に追加するJPEGに適用します。";
+"image.jpegQuality" = "画質 %@・寸法を維持";
+"image.jpegQualityLabel" = "画像の品質";
+"image.qualityHint" = "JPEG・HEIC・AVIF・JP2とOffice文書・OpenDocument内のJPEGに適用します。初期値は85。AVIFの上限は99です。下げるほど小さくなりやすく、細部が失われます。PDFは閲覧用の固定設定です。";
 "image.pngLossless" = "PNGは可逆圧縮。画素・透過・色・画像情報を維持します。";
 "error.audioStructure" = "単一のAAC音声を持つM4A（モノラル・ステレオ）に対応しています。可逆音声や追加トラックは変換せず、元ファイルを残します。";
 "error.audioPreservation" = "音声の長さ・チャンネル・タグ・カバー画像を保持できなかったため、元ファイルを残しました。";
-"error.imageFormat" = "画像はJPEG・PNGに対応しています。HEIFなどは元ファイルを変更せずに残します。";
+"error.imageFormat" = "このMacではこの形式の画像を書き出せません。原本は変更していません。";
 "audio.files" = "音声ファイル（M4A・AAC）";
 "audio.bitrate" = "ステレオの目標ビットレート";
 "audio.bitrateHint" = "初期値は160 kbps。モノラルは半分の値を使い、元のビットレートを上限にします。サンプルレート・チャンネル数は維持します。動画の音質設定とは別です。";
@@ -311,7 +312,7 @@
 "notch.received" = "ファイルを受け取りました";
 
 "notch.drop.image" = "画像を圧縮";
-"notch.drop.image.hint" = "JPEGは品質設定を使用・PNGは画質を維持";
+"notch.drop.image.hint" = "JPEG・PNGは置換、その他は別名で保存";
 "notch.drop.audio" = "音声を圧縮";
 "notch.drop.audio.hint" = "保存した音質設定で圧縮";
 "notch.drop.automatic" = "ファイルを圧縮";
@@ -328,8 +329,8 @@
 "notify.settingsSteps" = "「%@」を選び、「通知を許可」をオンにしてください。戻ると許可状態を自動で確認します。";
 "settings.explainMotion" = "フレームレートによる違い";
 "settings.explainSpeed" = "速度と画質の関係";
-"image.pngExplanation" = "画質を下げない方式のため、品質スライダーはありません。圧縮後に小さくならなければ原本を残します。";
-"image.preserveSummary" = "寸法・透過・色・メタデータを保持";
+"image.pngExplanation" = "PNGとTIFFは画素を変えずに圧縮します。";
+"image.preserveSummary" = "HEIC・AVIF・TIFF・JP2は単一の静止画が対象です。原本は残します。";
 "audio.voicePreset" = "音声・会話";
 "audio.musicPreset" = "音楽・高品質";
 "audio.minuteEstimate" = "1分あたりの目安（ステレオ）";
@@ -361,7 +362,7 @@
 "widgets.displayHint" = "ホバーでの展開をオフにしても、「常時表示」の項目は残り、ファイルをドラッグするとノッチが開きます。背景をオフにすると常時表示の背景が透明になります。";
 
 "music.startUnavailable" = "再生元を設定で確認してください。";
-"music.startHint" = "一時停止中は続きから再生します。アルバム指定時は先頭曲から始まり、以降はMusicの再生順に従います。";
+"music.startHint" = "ランダム再生では、ライブラリの再生開始時と再開時にMusicのシャッフル（曲）をオンにします。一時停止中の曲は続きから、アルバムは曲順に再生します。";
 
 "settings.helpFor" = "%@について";
 
@@ -410,3 +411,15 @@
 "music.library" = "ライブラリ";
 "widgets.previous" = "前の曲";
 "widgets.next" = "次の曲";
+"media.document" = "文書";
+"notch.drop.document" = "文書を圧縮";
+"notch.drop.document.hint" = "小さくなったら原本の隣に別名で保存";
+"error.documentStructure" = "この文書は読み取れないか、署名・暗号化など未対応の構成を含んでいます。原本は変更していません。";
+"error.documentTooLarge" = "文書の上限は128 MBです。PDFは1,000ページ、Office・OpenDocumentは展開後256 MB・1万項目までです。";
+"error.pdfPreservation" = "PDFの書き出し、またはページ・本文・注釈の照合に失敗しました。原本は変更していません。";
+"error.copyWrite" = "軽量版を保存できませんでした。元のフォルダのアクセス権と空き容量を確認してください。";
+"result.copySaved" = "原本の隣に「%@」を保存しました。";
+"completion.copies" = "%@件は別名で保存";
+"document.pdf" = "閲覧用PDFを別名で保存。画像の精細さ、注釈の外観、文字抽出時の空白が変わる場合があります。";
+"document.office" = "埋め込みJPEGの品質 %@・PNGは可逆圧縮・別名で保存";
+"image.tiff" = "TIFFの画素を維持・別名で保存";

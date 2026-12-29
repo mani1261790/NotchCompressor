@@ -6,6 +6,15 @@ import SwiftUI
 import UniformTypeIdentifiers
 import NotchCompressorCore
 
+// Keep the window position, but release SwiftUI timelines and subscriptions
+// on close. A retained NSHostingView can keep animating offscreen.
+private final class SettingsWindow: NSWindow {
+    override func close() {
+        super.close()
+        contentView = nil
+    }
+}
+
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
@@ -33,6 +42,7 @@ final class AppState: ObservableObject {
     }
     private var window: NSWindow?
     private(set) var settingsWindow: NSWindow?
+    var settingsCategory: SettingsCategory = .general
 
     private init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -75,16 +85,18 @@ final class AppState: ObservableObject {
 
     private func presentSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(
+            let window = SettingsWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 840, height: 650),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false)
             window.title = L10n.text("ui.settings")
             window.minSize = NSSize(width: 780, height: 580)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(queue: queue))
             window.center()
             settingsWindow = window
+        }
+        if settingsWindow?.contentView as? NSHostingView<SettingsView> == nil {
+            settingsWindow?.contentView = NSHostingView(rootView: SettingsView(queue: queue))
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -132,7 +144,7 @@ final class AppState: ObservableObject {
             }
             do {
                 let batch = try await InputBatch.inspect(
-                    urls, mode: mode, toolsDirectory: settings.toolsDirectory, enabledKinds: [.video, .image, .audio]
+                    urls, mode: mode, toolsDirectory: settings.toolsDirectory, enabledKinds: Set(MediaKind.allCases)
                 ) { [self] input in
                     await MainActor.run {
                         guard self.acceptingImports else { return }
@@ -162,7 +174,7 @@ final class AppState: ObservableObject {
         panel.delegate = options
         panel.title = L10n.text("app.choose")
         panel.prompt = L10n.text("queue.add")
-        panel.allowedContentTypes = ["mov", "mp4", "m4v", "jpg", "jpeg", "png", "m4a"].compactMap {
+        panel.allowedContentTypes = MediaInputInspector.candidateExtensions.compactMap {
             UTType(filenameExtension: $0)
         }
         panel.allowsMultipleSelection = true
@@ -212,7 +224,14 @@ struct NotchCompressorApp: App {
     var body: some Scene {
         MenuBarExtra {
             Text(queue.status.title)
-            if let notice = queue.completionNotice { Text(notice.text) }
+            if let notice = queue.completionNotice {
+                Text(notice.text)
+                if !notice.copies.isEmpty {
+                    Button(L10n.text("queue.showCopies")) {
+                        NSWorkspace.shared.activateFileViewerSelecting(notice.copies)
+                    }
+                }
+            }
             Divider()
             Button(
                 queue.pendingCount > 0

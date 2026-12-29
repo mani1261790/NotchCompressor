@@ -10,11 +10,12 @@ let package = Package(
         .executable(name: "NotchImageWorker", targets: ["NotchImageWorker"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.21"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", exact: "3.1.0"),
     ],
     targets: [
-        .target(name: "NotchCompressorCore", resources: [.process("Resources")]),
+        .target(name: "NotchCompressorCore", dependencies: ["ZIPFoundation"], resources: [.process("Resources")]),
         .executableTarget(
             name: "NotchCompressor",
             dependencies: [
@@ -23,6 +24,6 @@ let package = Package(
             ],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "NotchImageWorker", dependencies: ["NotchCompressorCore"]),
-        .testTarget(name: "NotchCompressorCoreTests", dependencies: ["NotchCompressorCore"]),
+        .testTarget(name: "NotchCompressorCoreTests", dependencies: ["NotchCompressorCore", "ZIPFoundation"]),
     ]
 )

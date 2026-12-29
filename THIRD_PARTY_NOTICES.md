@@ -25,3 +25,9 @@ Upstream source and license: https://github.com/sparkle-project/Sparkle/tree/2.1
 ## KeyboardShortcuts 3.1.0
 
 Copyright Sindre Sorhus. Distributed under the MIT license. The complete license is included as `Resources/Licenses/KeyboardShortcuts-LICENSE.txt`. Source: https://github.com/sindresorhus/KeyboardShortcuts/tree/3.1.0
+
+## ZIPFoundation 0.9.21
+
+Copyright (c) 2017-2026 Thomas Zoechling. ZIPFoundation handles Office and OpenDocument packages under the MIT license. The app includes the license in `Resources/Licenses/ZIPFoundation-LICENSE.txt`.
+
+https://github.com/weichsel/ZIPFoundation/tree/0.9.21

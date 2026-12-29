@@ -7,6 +7,7 @@ enum MusicCommand: String, Sendable {
     case previous = "Prev"
     case toggle = "PlPs"
     case next = "Next"
+    case advanceAlbum
 }
 
 @MainActor
@@ -25,7 +26,7 @@ final class NotchWidgetsController: ObservableObject {
         didSet {
             UserDefaults.standard.set(musicDisplay.rawValue, forKey: "notch.musicDisplay")
             if musicDisplay == .off {
-                track = nil; statusKey = nil
+                albumQueue = nil; track = nil; statusKey = nil
             } else {
                 refresh()
             }
@@ -65,7 +66,9 @@ final class NotchWidgetsController: ObservableObject {
         guard batteryDisplay != .off, !sleeping else { battery = nil; return }
         battery = Battery.read()
         batteryTimer = Timer.publish(every: 30, on: .main, in: .common).autoconnect().sink { [weak self] _ in
-            self?.battery = Battery.read()
+            guard let self else { return }
+            let sample = Battery.read()
+            if sample != battery { battery = sample }
         }
     }
     var persistentBattery: Battery? { batteryDisplay == .always ? battery : nil }
@@ -85,9 +88,9 @@ final class NotchWidgetsController: ObservableObject {
     @Published private(set) var statusKey: String?
     @Published private(set) var connecting = false
     @Published private(set) var controlling = false
-    @Published private(set) var reading = false
+    private var reading = false
     private var connectedPID: pid_t?
-    private var history = MusicHistory()
+    private var albumQueue: MusicAlbumQueue?
     private var playbackRevision = 0
     private var timer: AnyCancellable?
     private var sleeping = false
@@ -111,7 +114,7 @@ final class NotchWidgetsController: ObservableObject {
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.sleeping = true; self?.refreshBattery()
+                self?.sleeping = true; self?.albumQueue = nil; self?.refreshBattery()
             }
         }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -164,19 +167,22 @@ final class NotchWidgetsController: ObservableObject {
         guard pid == connectedPID else { refresh(); return }
         let startingPlayback = track == nil
         let source = startSource
-        let navigation = history
+        let queue = albumQueue
         playbackIssue = nil
         playbackRevision += 1
         controlling = true
         statusKey = nil
         Task {
             // Read back only playback state; artwork/metadata must not delay feedback.
-            let playing = await Task.detached(priority: .userInitiated) {
-                MusicTrackReader.perform(
-                    command, pid: pid, start: startingPlayback, source: source, history: navigation)
+            let (playing, updatedQueue) = await Task.detached(priority: .userInitiated) {
+                var album = queue
+                let playing = MusicTrackReader.perform(
+                    command, pid: pid, start: startingPlayback, source: source, album: &album)
+                return (playing, album)
             }.value
             controlling = false
             guard showMusic, !sleeping else { return }
+            albumQueue = updatedQueue
             if let playing {
                 if let current = track {
                     track = NowPlayingTrack(
@@ -199,12 +205,14 @@ final class NotchWidgetsController: ObservableObject {
                 .processIdentifier
         else {
             connectedPID = nil
-            track = nil; statusKey = "widgets.openMusic"
+            albumQueue = nil
+            if track != nil { track = nil }
+            if statusKey != "widgets.openMusic" { statusKey = "widgets.openMusic" }
             if askPermission { connecting = false }
             return
         }
         reading = true
-        connecting = askPermission
+        if connecting != askPermission { connecting = askPermission }
         let previous = track
         let revision = playbackRevision
         Task {
@@ -219,10 +227,16 @@ final class NotchWidgetsController: ObservableObject {
                 if !controlling { refresh() }
                 return
             }
+            if connectedPID != pid { albumQueue = nil }
+            if result.stopped, albumQueue?.canAdvance(after: previous) == true {
+                perform(.advanceAlbum)
+                return
+            }
+            if result.track?.identity != albumQueue?.current.id { albumQueue = nil }
             connectedPID = result.track != nil || result.statusKey == "widgets.noTrack" ? pid : nil
-            track = result.track
-            if let track = result.track { history.observe(track.identity); playbackIssue = nil }
-            statusKey = result.statusKey
+            if track != result.track { track = result.track }
+            if result.track != nil && playbackIssue != nil { playbackIssue = nil }
+            if statusKey != result.statusKey { statusKey = result.statusKey }
         }
     }
 }
@@ -230,7 +244,11 @@ final class NotchWidgetsController: ObservableObject {
 /// Uses Music's documented scripting properties, addressed to an existing PID.
 /// This cannot launch Music, and polling never asks for new permission.
 private enum MusicTrackReader {
-    struct Result: Sendable { let track: NowPlayingTrack?; let statusKey: String? }
+    struct Result: Sendable {
+        let track: NowPlayingTrack?
+        let statusKey: String?
+        var stopped = false
+    }
     static func code(_ text: String) -> OSType { text.utf8.reduce(0) { ($0 << 8) | OSType($1) } }
 
     // Preflighting each event can hang indefinitely. Let macOS authorize the
@@ -242,7 +260,7 @@ private enum MusicTrackReader {
         do {
             let state = try get(property: code("pPlS"), target: target, askPermission: askPermission).enumCodeValue
             guard [code("kPSP"), code("kPSp")].contains(state) else {
-                return .init(track: nil, statusKey: "widgets.noTrack")
+                return .init(track: nil, statusKey: "widgets.noTrack", stopped: state == code("kPSS"))
             }
             let currentTrack = try property(code("pTrk"))
             let title = try get(property: code("pnam"), container: currentTrack, target: target).stringValue ?? ""
@@ -311,9 +329,9 @@ private enum MusicTrackReader {
         guard names.count == artists.count else { throw CocoaError(.coderInvalidValue) }
         return zip(names, artists).map { .album(name: $0, artist: $1) }
     }
-    private static func libraryTrack(index: Int, library: Descriptor, target: Descriptor) throws -> Descriptor {
-        let ids = try values("ID  ", kind: "cTrk", in: library, target: target)
-        guard ids.indices.contains(index), let id = Int32(ids[index]) else { throw CocoaError(.coderInvalidValue) }
+    private static func libraryTrack(_ track: MusicAlbumQueue.Track, target: Descriptor) throws -> Descriptor {
+        let library = try object(code("cLiP"))
+        let id = track.databaseID
         let record = Descriptor.record()
         record.setDescriptor(Descriptor(typeCode: code("cTrk")), forKeyword: AEKeyword(keyAEDesiredClass))
         record.setDescriptor(library, forKeyword: AEKeyword(keyAEContainer))
@@ -322,26 +340,24 @@ private enum MusicTrackReader {
         guard let item = record.coerce(toDescriptorType: typeObjectSpecifier) else {
             throw CocoaError(.coderInvalidValue)
         }
+        guard try get(property: code("pPIS"), container: item, target: target).stringValue == track.id else {
+            throw CocoaError(.coderInvalidValue)
+        }
         return item
     }
 
-    private static func destination(_ source: MusicStart, target: Descriptor) throws -> Descriptor? {
+    private static func albumQueue(_ source: MusicStart, target: Descriptor) throws -> MusicAlbumQueue? {
         let library = try object(code("cLiP"))
-        switch source {
-        case .random:
-            let ids = try values("pPIS", kind: "cTrk", in: library, target: target)
-            guard
-                let i = MusicStart.randomIndex(ids: ids, excluding: UserDefaults.standard.string(forKey: "music.last"))
-            else { return nil }
-            return try libraryTrack(index: i, library: library, target: target)
-        case .playlist(let id, _):
-            let ids = try values("pPIS", kind: "cPly", in: .null(), target: target)
-            guard !id.isEmpty, let i = ids.firstIndex(of: id) else { return nil }
-            return try object(code("cPly"), index: i + 1)
-        case .album:
-            guard let i = try albumOrder(source, library: library, target: target).first else { return nil }
-            return try libraryTrack(index: i, library: library, target: target)
-        }
+        let order = try albumOrder(source, library: library, target: target)
+        let ids = try values("pPIS", kind: "cTrk", in: library, target: target)
+        let databaseIDs = try values("ID  ", kind: "cTrk", in: library, target: target)
+        return try MusicAlbumQueue(
+            tracks: order.map { index in
+                guard ids.indices.contains(index), databaseIDs.indices.contains(index),
+                    let id = Int32(databaseIDs[index])
+                else { throw CocoaError(.coderInvalidValue) }
+                return .init(id: ids[index], databaseID: id)
+            })
     }
 
     private static func albumOrder(_ source: MusicStart, library: Descriptor, target: Descriptor) throws -> [Int] {
@@ -353,24 +369,23 @@ private enum MusicTrackReader {
         return albums.indices.filter { albums[$0] == source }.sorted { order($0) < order($1) }
     }
 
-    static func perform(_ command: MusicCommand, pid: pid_t, start: Bool, source: MusicStart, history: MusicHistory)
-        -> Bool?
-    {
+    static func perform(
+        _ command: MusicCommand, pid: pid_t, start: Bool, source: MusicStart,
+        album: inout MusicAlbumQueue?
+    ) -> Bool? {
         let target = Descriptor(processIdentifier: pid)
         do {
             func state() throws -> OSType { try get(property: code("pPlS"), target: target).enumCodeValue }
             func currentID() throws -> String {
                 try get(property: code("pPIS"), container: property(code("pTrk")), target: target).stringValue ?? ""
             }
-            func send(_ action: String, item: Descriptor? = nil) throws {
+            func send(_ action: String, item: Descriptor? = nil, once: Bool = false) throws {
                 let event = Descriptor(
                     eventClass: code("hook"), eventID: code(action), targetDescriptor: target,
                     returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
                 if let item { event.setParam(item, forKeyword: AEKeyword(keyDirectObject)) }
-                let reply = try event.sendEvent(options: [.waitForReply, .neverInteract, noPrompt], timeout: 3)
-                if let error = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)), error.int32Value != 0 {
-                    throw NSError(domain: NSOSStatusErrorDomain, code: Int(error.int32Value))
-                }
+                if once { event.setParam(Descriptor(boolean: true), forKeyword: code("POne")) }
+                try sendCommand(event)
             }
             func afterSkip(paused: Bool) throws -> Bool {
                 guard paused else { return try state() == code("kPSP") }
@@ -382,74 +397,151 @@ private enum MusicTrackReader {
                 }
                 return try state() == code("kPSP")
             }
-            let initial = try state()
-            if start && initial == code("kPSP") { return true }
-            let fresh = command == .toggle && initial == code("kPSS")
-            guard fresh || initial == code("kPSP") || initial == code("kPSp") else { return nil }
-            if fresh {
-                guard let item = try destination(source, target: target) else { return false }
-                guard try state() == initial else { return try state() == code("kPSP") }
-                try send("Play", item: item)
-            } else if command == .toggle {
-                try send(command.rawValue)
-            } else {
-                let before = try? currentID()
-                try send(command.rawValue)
-                // The event may succeed even when Music's queue contains no next item.
-                for _ in 0..<5 {
-                    Thread.sleep(forTimeInterval: 0.1)
-                    if let id = try? currentID(), !id.isEmpty, id != before {
-                        return try afterSkip(paused: initial == code("kPSp"))
-                    }
+            func playCount(_ item: Descriptor) throws -> Int {
+                Int(try get(property: code("pPlC"), container: item, target: target).int32Value)
+            }
+            func playAlbum(_ queue: MusicAlbumQueue, whileCurrent: () throws -> Bool) throws -> Bool {
+                let item = try libraryTrack(queue.current, target: target)
+                let count = try? playCount(item)
+                guard try whileCurrent() else { return false }
+                try send("Play", item: item, once: true)
+                album = queue
+                album?.started(playCount: count)
+                return true
+            }
+            func waitForPlayback() throws -> Bool {
+                for _ in 0..<8 {
+                    if try state() == code("kPSP") { return true }
+                    Thread.sleep(forTimeInterval: 0.15)
                 }
-                guard let before, !before.isEmpty, try currentID() == before else { return nil }
+                return try state() == code("kPSP")
+            }
+            func inLibrary() throws -> Bool {
+                try get(property: code("pSpK"), container: property(code("pPla")), target: target).enumCodeValue
+                    == code("kSpL")
+            }
+            func shuffleLibrary(resuming id: String? = nil) throws -> Bool {
                 let library = try object(code("cLiP"))
-                let index: Int?
-                let ids = try values("pPIS", kind: "cTrk", in: library, target: target)
+                return try MusicLibraryShuffle.start(
+                    songs: code("kShS"),
+                    read: {
+                        let mode = try get(property: code("pShM"), target: target).enumCodeValue
+                        let enabled = try get(property: code("pShE"), target: target).booleanValue
+                        return (enabled, mode)
+                    },
+                    apply: { change in
+                        switch change {
+                        case .mode(let value): try set("pShM", Descriptor(enumCode: value), target: target)
+                        case .enabled(let value): try set("pShE", Descriptor(boolean: value), target: target)
+                        }
+                    },
+                    wait: { Thread.sleep(forTimeInterval: 0.05) },
+                    playLibrary: {
+                        if let id {
+                            guard try state() == code("kPSp"), try currentID() == id, try inLibrary() else {
+                                return false
+                            }
+                            try send("Play")
+                        } else {
+                            guard try state() == code("kPSS") else { return false }
+                            try send("Play", item: library)
+                        }
+                        return try waitForPlayback()
+                    },
+                    stillInLibrary: { try inLibrary() && state() == code("kPSP") })
+            }
+            let initial = try state()
+            let stopped = initial == code("kPSS")
+            let paused = initial == code("kPSp")
+            if command == .advanceAlbum {
+                let previous = album
+                album = nil
+                guard stopped, let previous else { return initial == code("kPSP") }
+                let item = try libraryTrack(previous.current, target: target)
+                guard let next = previous.afterStop(playCount: try playCount(item)),
+                    try playAlbum(next, whileCurrent: { try state() == initial })
+                else { return false }
+            } else if stopped && command == .toggle {
+                album = nil
                 switch source {
                 case .random:
-                    guard before == UserDefaults.standard.string(forKey: "music.last") else { return nil }
-                    index = history.destination(ids: ids, current: before, forward: command == .next)
-                case .album:
-                    let order = try albumOrder(source, library: library, target: target)
-                    guard let current = ids.firstIndex(of: before), let offset = order.firstIndex(of: current) else {
-                        return nil
+                    let started = try shuffleLibrary()
+                    guard started, let first = try? currentID(), !first.isEmpty else { return started }
+                    let defaults = UserDefaults.standard
+                    let repeated = try? MusicLibraryShuffle.shouldSkip(
+                        first: first, last: defaults.string(forKey: "music.last"),
+                        library: { try values("pPIS", kind: "cTrk", in: object(code("cLiP")), target: target) })
+                    if repeated == true, try state() == code("kPSP"), try currentID() == first {
+                        try send("Next")
+                        for _ in 0..<10 {
+                            Thread.sleep(forTimeInterval: 0.1)
+                            if let id = try? currentID(), !id.isEmpty, id != first {
+                                defaults.set(id, forKey: "music.last")
+                                return true
+                            }
+                        }
+                        return try state() == code("kPSP")
                     }
-                    let adjacent = offset + (command == .next ? 1 : -1)
-                    index = order.indices.contains(adjacent) ? order[adjacent] : nil
-                case .playlist: return nil
+                    defaults.set(first, forKey: "music.last")
+                    return true
+                case .playlist(let id, _):
+                    let ids = try values("pPIS", kind: "cPly", in: .null(), target: target)
+                    guard !id.isEmpty, let i = ids.firstIndex(of: id) else { return false }
+                    guard try state() == initial else { return try state() == code("kPSP") }
+                    try send("Play", item: object(code("cPly"), index: i + 1))
+                case .album:
+                    guard let queue = try albumQueue(source, target: target),
+                        try playAlbum(queue, whileCurrent: { try state() == initial })
+                    else { return false }
                 }
-                guard let index, ids.indices.contains(index) else { return nil }
-                let item = try libraryTrack(index: index, library: library, target: target)
-                guard try get(property: code("pPIS"), container: item, target: target).stringValue == ids[index],
-                    try currentID() == before
-                else { return nil }
-                try send("Play", item: item)
+            } else {
+                if start && initial == code("kPSP") { return true }
+                guard initial == code("kPSP") || paused else { return nil }
+                if command == .toggle {
+                    // Keep paused playlists and album queues under their existing playback rules.
+                    if paused, source == .random, album == nil, (try? inLibrary()) == true,
+                        let id = try? currentID(), !id.isEmpty
+                    {
+                        return try shuffleLibrary(resuming: id)
+                    }
+                    try send(command.rawValue)
+                    return try state() == code("kPSP")
+                }
+                let before = try? currentID()
+                if let queue = album, before == queue.current.id {
+                    guard let next = queue.adjacent(forward: command == .next),
+                        try playAlbum(next, whileCurrent: { try state() == initial && currentID() == before })
+                    else { return nil }
+                } else {
+                    album = nil
+                    try send(command.rawValue)
+                }
                 for _ in 0..<16 {
                     Thread.sleep(forTimeInterval: 0.1)
                     if let id = try? currentID(), !id.isEmpty, id != before {
-                        guard id == ids[index] else { return nil }
-                        if source == .random { UserDefaults.standard.set(id, forKey: "music.last") }
-                        return try afterSkip(paused: initial == code("kPSp"))
+                        return try afterSkip(paused: paused)
                     }
                 }
                 return nil
             }
-            var playing = try state() == code("kPSP")
-            if fresh {
-                for _ in 0..<8 where !playing {
-                    Thread.sleep(forTimeInterval: 0.15)
-                    playing = try state() == code("kPSP")
-                }
-                if playing, source == .random,
-                    let id = try? get(property: code("pPIS"), container: property(code("pTrk")), target: target)
-                        .stringValue
-                {
-                    UserDefaults.standard.set(id, forKey: "music.last")
-                }
-            }
-            return playing
+            return try waitForPlayback()
         } catch { return nil }
+    }
+
+    private static func set(_ key: String, _ value: Descriptor, target: Descriptor) throws {
+        let event = Descriptor(
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAESetData), targetDescriptor: target,
+            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(try property(code(key)), forKeyword: AEKeyword(keyDirectObject))
+        event.setParam(value, forKeyword: AEKeyword(keyAEData))
+        try sendCommand(event)
+    }
+
+    private static func sendCommand(_ event: Descriptor) throws {
+        let reply = try event.sendEvent(options: [.waitForReply, .neverInteract, noPrompt], timeout: 3)
+        if let error = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)), error.int32Value != 0 {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(error.int32Value))
+        }
     }
 
     private static func object(_ kind: OSType, container: Descriptor = .null(), index: Int? = 1) throws -> Descriptor {

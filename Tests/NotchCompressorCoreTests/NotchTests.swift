@@ -3,19 +3,114 @@ import XCTest
 @testable import NotchCompressorCore
 
 final class NotchTests: XCTestCase {
-    func testSingleItemPlaybackNavigation() {
-        let ids = ["a", "", "b"]
-        var history = MusicHistory()
-        history.observe("a")
-        XCTAssertEqual(history.destination(ids: ids, current: "a", forward: true), 2)
-        XCTAssertNil(history.destination(ids: ["a"], current: "a", forward: true))
-        XCTAssertNil(history.destination(ids: ids, current: "a", forward: false))
-        history.observe("b")
-        history.observe("b")
-        XCTAssertEqual(history.destination(ids: ids, current: "b", forward: false), 0)
-        history.observe("a")
-        XCTAssertEqual(history.destination(ids: ["b", "a", "c"], current: "a", forward: true), 0)
-        XCTAssertNil(history.destination(ids: ids, current: "b", forward: true))
+    func testShuffleWaitsForMusicAndRepairsResetWhenQueueStarts() throws {
+        var changes: [MusicLibraryShuffle.Change] = []
+        var settings: MusicLibraryShuffle.Settings = (false, 1)
+        var waits = 0
+        let started = try MusicLibraryShuffle.start(
+            songs: 2, read: { settings }, apply: { changes.append($0) },
+            wait: {
+                waits += 1
+                if waits >= 3 { settings = (true, 2) }
+            },
+            playLibrary: {
+                XCTAssertEqual(waits, 3)
+                XCTAssertTrue(settings.enabled)
+                XCTAssertEqual(settings.mode, 2)
+                settings.enabled = false
+                return true
+            }, stillInLibrary: { true })
+        XCTAssertTrue(started)
+        XCTAssertEqual(changes, [.mode(2), .enabled(true), .enabled(true)])
+        XCTAssertEqual(waits, 4)
+        XCTAssertTrue(settings.enabled)
+    }
+
+    func testShuffleRestoresSettingsOnFailedStart() throws {
+        var changes: [MusicLibraryShuffle.Change] = []
+        var settings: MusicLibraryShuffle.Settings = (false, 1)
+        let started = try MusicLibraryShuffle.start(
+            songs: 2, read: { settings }, apply: { changes.append($0) },
+            wait: { settings = (true, 2) }, playLibrary: { false },
+            stillInLibrary: {
+                XCTFail("No queue was started"); return false
+            })
+        XCTAssertFalse(started)
+        XCTAssertEqual(changes, [.mode(2), .enabled(true), .mode(1), .enabled(false)])
+    }
+
+    func testShuffleDoesNotOverwriteAnotherQueueOrRewriteEnabledSettings() throws {
+        for library in [true, false] {
+            var reads = 0
+            let started = try MusicLibraryShuffle.start(
+                songs: 2,
+                read: {
+                    reads += 1; return (true, 2)
+                },
+                apply: { _ in XCTFail("Already enabled") }, wait: { XCTFail("Already enabled") },
+                playLibrary: { true }, stillInLibrary: { library })
+            XCTAssertEqual(started, library)
+            XCTAssertEqual(reads, library ? 2 : 1)
+        }
+    }
+
+    func testShuffleFailsIfMusicNeverEnablesIt() {
+        var waits = 0
+        XCTAssertThrowsError(
+            try MusicLibraryShuffle.start(
+                songs: 2, read: { (false, 2) }, apply: { _ in }, wait: { waits += 1 },
+                playLibrary: { true }, stillInLibrary: { true })
+        ) { XCTAssertEqual($0 as? MusicLibraryShuffle.Failure, .shuffleUnavailable) }
+        XCTAssertGreaterThan(waits, 0)
+        XCTAssertLessThan(waits, 30)
+    }
+
+    func testShuffleAvoidsRepeatingFirstSongOnlyWhenAnotherExists() {
+        XCTAssertTrue(MusicLibraryShuffle.shouldSkip(first: "A", last: "A") { ["A", "B"] })
+        XCTAssertFalse(MusicLibraryShuffle.shouldSkip(first: "A", last: "A") { ["", "A"] })
+        XCTAssertFalse(MusicLibraryShuffle.shouldSkip(first: "A", last: "A") { [] })
+        XCTAssertFalse(
+            MusicLibraryShuffle.shouldSkip(first: "B", last: "A") {
+                XCTFail("Starting a different song should not read the entire library")
+                return []
+            })
+    }
+
+    func testAlbumAdvancesOnlyAfterCompletedPlayback() throws {
+        let a = MusicAlbumQueue.Track(id: "a", databaseID: 10)
+        let b = MusicAlbumQueue.Track(id: "b", databaseID: 20)
+        var queue = try XCTUnwrap(MusicAlbumQueue(tracks: [a, b]))
+        func track(_ id: String, playing: Bool = true) -> NowPlayingTrack {
+            .init(title: id, artist: "", playing: playing, identity: id)
+        }
+
+        XCTAssertFalse(queue.canAdvance(after: nil))
+        XCTAssertFalse(queue.canAdvance(after: track("a", playing: false)))
+        XCTAssertFalse(queue.canAdvance(after: track("other")))
+        XCTAssertTrue(queue.canAdvance(after: track("a")))
+        XCTAssertNil(queue.afterStop(playCount: 3))
+        queue.started(playCount: 3)
+        XCTAssertNil(queue.afterStop(playCount: 3))
+        XCTAssertNil(queue.afterStop(playCount: 2))
+        var next = try XCTUnwrap(queue.afterStop(playCount: 4))
+        XCTAssertEqual(next.current, b)
+        next.started(playCount: 0)
+        XCTAssertFalse(next.canAdvance(after: track("b")))
+        XCTAssertNil(next.afterStop(playCount: 1))
+    }
+
+    func testAlbumNavigationKeepsOrderAndResetsPlayCount() throws {
+        XCTAssertNil(MusicAlbumQueue(tracks: []))
+        XCTAssertNil(MusicAlbumQueue(tracks: [.init(id: "", databaseID: 1)]))
+        let tracks = [30, 10, 20].map { MusicAlbumQueue.Track(id: String($0), databaseID: Int32($0)) }
+        var queue = try XCTUnwrap(MusicAlbumQueue(tracks: tracks))
+        queue.started(playCount: 0)
+        XCTAssertNil(queue.adjacent(forward: false))
+        let next = try XCTUnwrap(queue.adjacent(forward: true))
+        XCTAssertEqual(next.current, tracks[1])
+        XCTAssertNil(next.afterStop(playCount: 1))
+        XCTAssertEqual(next.adjacent(forward: false)?.current, tracks[0])
+        XCTAssertEqual(next.adjacent(forward: true)?.current, tracks[2])
     }
 
     func testPersistentWidgetsWithoutCameraStayAtNotchWidth() {
@@ -91,7 +186,8 @@ final class NotchTests: XCTestCase {
         let samples: [([String], NotchDropContent)] = [
             (["a.MOV", "b.mp4"], .video), (["a.png", "b.JPEG"], .image),
             (["a.m4a"], .audio), (["a.png", "b.mov"], .automatic),
-            (["a.pdf"], .automatic), ([], .automatic),
+            (["a.pdf", "b.DOCX", "c.ods"], .document), (["a.heic", "b.TIFF", "c.jp2", "d.AVIF"], .image),
+            (["a.pdf", "b.jpg"], .automatic), ([], .automatic),
         ]
         for (names, expected) in samples {
             let content = NotchDropContent(urls: names.map { URL(fileURLWithPath: "/" + $0) })
@@ -297,11 +393,6 @@ extension NotchTests {
             XCTAssertFalse(layer.open)
             XCTAssertEqual(move(-1, 3), .none)
         }
-    }
-    func testRandomStartAvoidsLastTrackAndHandlesEmptyLibrary() {
-        XCTAssertEqual(MusicStart.randomIndex(ids: ["A", "B", "A", ""], excluding: "A"), 1)
-        XCTAssertEqual(MusicStart.randomIndex(ids: ["A"], excluding: "A"), 0)
-        XCTAssertNil(MusicStart.randomIndex(ids: [], excluding: nil))
     }
 }
 

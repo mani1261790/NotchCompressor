@@ -272,25 +272,54 @@ struct PlaybackActivityView: View {
     let playing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing || reduceMotion)) { context in
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<4) { index in
-                    Capsule().frame(width: 2.5, height: height(index, at: context.date))
+        Group {
+            if !playing {
+                Image(systemName: "music.note").font(.system(size: 11, weight: .semibold))
+            } else if reduceMotion {
+                HStack(spacing: 2) {
+                    ForEach([6, 13, 9, 16], id: \.self) { height in
+                        Capsule().frame(width: 2.5, height: CGFloat(height))
+                    }
                 }
-            }
-            .frame(width: 18, height: 18)
-            .overlay {
-                if !playing { Image(systemName: "music.note").font(.system(size: 11, weight: .semibold)) }
+            } else {
+                PlaybackBars().allowsHitTesting(false)
             }
         }
+        .frame(width: 18, height: 18)
         .accessibilityLabel(L10n.text(playing ? "widgets.playing" : "widgets.paused"))
     }
-    private func height(_ index: Int, at date: Date) -> CGFloat {
-        guard playing else { return 0 }
-        guard !reduceMotion else { return [6, 13, 9, 16][index] }
-        let phase = date.timeIntervalSinceReferenceDate * (2.8 + Double(index) * 0.37) + Double(index) * 1.4
-        return 4 + 12 * CGFloat((sin(phase) + 1) / 2)
+}
+
+/// Animate only the four bars in the compositor. A SwiftUI animation timeline
+/// otherwise schedules work for the entire notch window throughout playback.
+private struct PlaybackBars: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 18, height: 18))
+        let root = CALayer()
+        view.layer = root
+        view.wantsLayer = true
+        for i in 0..<4 {
+            let bar = CALayer()
+            bar.backgroundColor = NSColor.white.cgColor
+            bar.cornerRadius = 1.25
+            bar.bounds = CGRect(x: 0, y: 0, width: 2.5, height: 10)
+            bar.position = CGPoint(x: 2.25 + 4.5 * CGFloat(i), y: 9)
+            root.addSublayer(bar)
+            let wave = CABasicAnimation(keyPath: "bounds.size.height")
+            wave.fromValue = 4
+            wave.toValue = 16
+            wave.duration = .pi / (2.8 + Double(i) * 0.37)
+            wave.timeOffset = (0.5 + Double(i) * 1.4 / .pi) * wave.duration
+            wave.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            wave.autoreverses = true
+            wave.repeatCount = .infinity
+            wave.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 24, preferred: 20)
+            bar.add(wave, forKey: "playback")
+        }
+        return view
     }
+
+    func updateNSView(_ view: NSView, context: Context) {}
 }
 
 struct NotchClockView: View {
@@ -303,25 +332,33 @@ struct NotchClockView: View {
     var dashboard = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.periodic(from: Self.tickOrigin, by: 1)) { context in
-            VStack(alignment: .center, spacing: dashboard ? 3 : 6) {
-                Text(
-                    context.date.formatted(
-                        (short ? Date.FormatStyle.dateTime.hour().minute() : .dateTime.hour().minute().second()).locale(
-                            L10n.locale))
-                )
-                .font(.system(size: compact ? 13 : dashboard ? 20 : 26, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
-                .animation(
-                    reduceMotion ? nil : .easeOut(duration: 0.24), value: Int(context.date.timeIntervalSince1970)
-                )
-                .lineLimit(1)
-                .minimumScaleFactor(dashboard ? 0.72 : 1)
-                if !compact {
-                    Text(context.date.formatted(.dateTime.month().day().weekday(.abbreviated).locale(L10n.locale)))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+        if short {
+            TimelineView(.everyMinute) { context in clock(at: context.date) }
+        } else {
+            TimelineView(.periodic(from: Self.tickOrigin, by: 1)) { context in clock(at: context.date) }
+        }
+    }
+
+    private func clock(at date: Date) -> some View {
+        // Seconds remain live in the compact clock without animating every digit change.
+        let animate = !compact && !reduceMotion
+        return VStack(alignment: .center, spacing: dashboard ? 3 : 6) {
+            Text(
+                date.formatted(
+                    (short ? Date.FormatStyle.dateTime.hour().minute() : .dateTime.hour().minute().second()).locale(
+                        L10n.locale))
+            )
+            .font(.system(size: compact ? 13 : dashboard ? 20 : 26, weight: .medium, design: .rounded))
+            .monospacedDigit()
+            .contentTransition(animate ? .numericText(countsDown: false) : .identity)
+            .animation(
+                animate ? .easeOut(duration: 0.24) : nil, value: Int(date.timeIntervalSince1970)
+            )
+            .lineLimit(1)
+            .minimumScaleFactor(dashboard ? 0.72 : 1)
+            if !compact {
+                Text(date.formatted(.dateTime.month().day().weekday(.abbreviated).locale(L10n.locale)))
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

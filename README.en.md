@@ -4,7 +4,9 @@
 
 [日本語](README.md)
 
-A macOS app built with SwiftUI that compresses screen recordings dropped near the notch at the top of your screen.
+Drop videos, images and audio near the notch to compress them on your Mac. The development build also supports PDFs, Office and OpenDocument files.
+
+When you drop only videos, you can choose from three areas.
 
 | Left | Center | Right |
 | --- | --- | --- |
@@ -13,7 +15,7 @@ A macOS app built with SwiftUI that compresses screen recordings dropped near th
 
 The drop panel expands when you drag files toward it. Drop multiple videos together, or add more while compression is running. Open the queue from the menu bar to check progress, or use **+** or ⌘O to open the file picker. If you select only videos, you can choose the compression mode there.
 
-**Only smaller output that passes validation replaces the original.** The app writes temporary output and decodes the entire result before replacing the original at the same location, preserving the MOV/MP4/M4V container. Failure, cancellation, no size reduction, or a changed original keeps the original. After replacement, the uncompressed original is no longer available; keep a separate copy if needed.
+**Only smaller videos that pass validation replace the originals.** The app writes temporary output and decodes the entire result before replacing the original at the same location, preserving the MOV/MP4/M4V container. Failure, cancellation, no size reduction, or a changed original keeps the original. After replacement, the uncompressed original is no longer available; keep a separate copy if needed.
 
 ## Install on Apple Silicon
 
@@ -33,11 +35,23 @@ If alpha.2 stays open after you choose Install and Relaunch, close Settings and 
 
 ## Images, audio, and notch widgets
 
-Add JPEG, PNG, and AAC M4A files alongside videos. Configure JPEG quality and standalone audio bitrate independently in Settings. PNG optimization preserves pixels and transparency. Images are limited to 128 MB and 32 megapixels. APNG, HEIF, HDR images, ALAC, WAV, and MP3 are not supported. M4A requires one mono or stereo AAC track; unsupported metadata or layouts keep the original.
+Add JPEG, PNG, and AAC M4A files alongside videos. Configure JPEG quality and standalone audio bitrate independently in Settings. PNG optimization preserves pixels and transparency. Images are limited to 128 MB and 32 megapixels. APNG, .heif files, HDR images, ALAC, WAV, and MP3 are not supported. M4A requires one mono or stereo AAC track; unsupported metadata or layouts keep the original.
 
 Click × within three seconds to undo a compression drop. To share originals, pause over the AirDrop area at the top of the notch, drop onto the expanded area, and choose a recipient.
 
-The notch can show the clock, Apple Music controls, and built-in battery status. Turning off hover expansion keeps always-visible widgets and file drops available. Music access is requested when you connect. When no track is selected, choose a random library track, an album, or a playlist as your starting point.
+The notch can show the clock, Apple Music controls, and built-in battery status. Turning off hover expansion keeps always-visible widgets and file drops available. Music access is requested when you connect. Shuffle Library turns on song shuffle in Music for continuous playback. Resuming a paused library track from the notch keeps your position and shuffles the upcoming songs. Music handles playlist order. For albums, NotchCompressor checks for completed plays and advances in disc and track order while the Music widget is enabled.
+
+### Documents and still images in the development build
+
+Drop files on the notch or use ⌘O. For these 11 formats, a smaller verified copy appears next to the original as `Report-compressed.docx`, with a number starting at `-2` if needed. Reveal copies in Finder from the completion summary. Copies require additional disk space. External workspace retries are unavailable for these formats.
+
+| Formats | Processing and limits |
+| --- | --- |
+| DOCX, PPTX, XLSX, ODT, ODP, ODS | Recompress embedded JPEGs using image quality settings, optimize PNGs losslessly and check the unpacked bytes of all other parts. Signed, encrypted, macro-enabled and embedded-object documents are excluded. |
+| PDF | Use the macOS Quartz filter for a screen copy. Image detail, letter spacing, note appearance and whitespace in extracted text may change. Excludes forms, signatures, encryption and attachments. |
+| HEIC, AVIF, JP2, TIFF (.tif or .tiff) | One 8-bit RGB still without transparency, depth or HDR gain maps. TIFF pixels are checked for equality. Other formats use image quality settings with a maximum of 99 for AVIF. Encoding depends on macOS support. Metadata may change. |
+
+Documents are limited to 128 MB. PDFs can have up to 1,000 pages. Office and OpenDocument files can have up to 10,000 entries and 256 MB unpacked. See [format verification notes in Japanese](docs/design/FORMAT_EXPANSION.md).
 
 ## Frame rate
 

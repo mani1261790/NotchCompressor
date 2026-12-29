@@ -5,10 +5,13 @@ struct ImageCompressionEngine {
         input: URL, mode: CompressionMode, settings: CompressionSettings,
         update: @escaping @Sendable (JobPhase, Double, String?) -> Void
     ) async throws -> CompressionResult {
-        guard MediaKind.image.accepts(mode) else {
-            throw CompressionError.localized(.init("error.mediaMode", MediaKind.image.title))
+        let kind: MediaKind =
+            MediaInputInspector.documentExtensions.contains(input.pathExtension.lowercased()) ? .document : .image
+        guard kind.accepts(mode) else {
+            throw CompressionError.localized(.init("error.mediaMode", kind.title))
         }
-        let size = try InputFile.validate(input, extensions: ["jpg", "jpeg", "png"])
+        let size = try InputFile.validate(
+            input, extensions: MediaInputInspector.imageExtensions + MediaInputInspector.documentExtensions)
         let worker = try Self.workerURL()
         let transaction = try OutputTransaction(source: input, estimatedBytes: Double(size) * 2 + 64 * 1024 * 1024)
         defer { transaction.cleanUp() }

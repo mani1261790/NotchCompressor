@@ -72,7 +72,7 @@
 "error.dimensions" = "The video dimensions could not be read correctly.";
 "error.engineInstall" = "The compression engine was not found. Please reinstall the app.";
 "error.engineBuild" = "The compression engine was not found. Check the build instructions.";
-"error.extension" = "Choose a supported video, JPEG, PNG or AAC M4A.";
+"error.extension" = "Choose a supported video, image, AAC M4A, PDF, Office or OpenDocument file.";
 "error.regularFile" = "Choose a regular file. Folders are not supported.";
 "error.cloud" = "This file is stored in iCloud. Choose Download Now in Finder, then drop it again.";
 "error.read" = "The video cannot be read. Check its permissions and download status.";
@@ -143,19 +143,20 @@
 "queue.background" = "Processing continues when this window is closed. Automatic sleep is prevented while tasks are running.";
 "queue.sleepHelp" = "The display can still turn off. Processing pauses during system sleep. Logging out or quitting ends the session.";
 "queue.orderHelp" = "Files start as resources become available. Drag tasks that are not running to reorder them, or remove them individually.";
+"queue.showCopies" = "Show compressed copies in Finder";
 "queue.dismissResult" = "Dismiss completion summary";
 "ui.close" = "Close";
 "queue.missingEngine" = "The compression engine is missing. Reinstall the app.";
-"queue.dropChoice" = "Choose what to compress by where you drop";
-"queue.zones" = "Left: video / image · Center: automatic · Right: audio";
-"queue.replaceHint" = "The original is replaced only after validation and a reduction in size.";
+"queue.dropChoice" = "For videos, choose a drop area";
+"queue.zones" = "Images, audio, PDFs, Office, OpenDocument and mixed batches are detected automatically.";
+"queue.replaceHint" = "Smaller documents and HEIC, AVIF, TIFF or JP2 images are saved as copies. Smaller videos, M4A, JPEG and PNG replace the originals.";
 "queue.clear" = "Clear finished tasks (keep files)";
 "queue.clearHelp" = "Only the history is cleared. File files are kept.";
 "queue.stopping" = "Stopping…";
 "queue.larger" = "The file is larger than the original.";
 "queue.pausedHint" = "Resume from this point while the app stays open. Quitting discards unfinished output.";
 "queue.openFolder" = "Open destination folder";
-"queue.revealInput" = "Show original in Finder";
+"queue.revealInput" = "Show in Finder";
 "queue.revealOutput" = "Show file";
 "queue.reorder" = "Drag to reorder";
 "queue.resume" = "Resume";
@@ -166,13 +167,13 @@
 "queue.remove" = "Remove task (keep file)";
 "app.settings" = "Settings…";
 "app.checkUpdates" = "Check for Updates…";
-"app.zones" = "Left: video / image · Center: automatic · Right: audio";
-"app.replace" = "Smaller output replaces the original after validation";
+"app.zones" = "Images, audio, PDFs, Office, OpenDocument and mixed batches are detected automatically.";
+"app.replace" = "Copy documents, HEIC, AVIF, TIFF and JP2. Replace others.";
 "app.quit" = "Quit NotchCompressor";
 "app.quitTitle" = "Cancel compression and quit?";
 "app.keepRunning" = "Keep Processing";
 "app.cancelQuit" = "Cancel and Quit";
-"notch.dropHint" = "Drop to compress · Replace only if smaller and validated";
+"notch.dropHint" = "Drop to compress · Save only smaller, verified results";
 "notch.keepAudio" = "Keep audio";
 "notch.keepVideo" = "Keep video";
 "notch.both" = "Compress by file type";
@@ -215,7 +216,7 @@
 "settings.videoCopyAudio" = "Video / image (keep video’s audio)";
 "settings.compressBoth" = "Automatic (video and audio for movies)";
 "settings.audioCopyVideo" = "Compress audio; keep video";
-"settings.targetHint" = "Video-only drags offer these three targets. Images, audio files, and mixed batches show one target suited to their type. Unchanged video tracks are copied without re-encoding.";
+"settings.targetHint" = "Video-only drags offer these three targets. Documents, images, audio files and mixed batches show one target suited to their type. Unchanged video tracks are copied without re-encoding.";
 "settings.target" = "What to compress";
 "settings.hevc" = "HEVC (H.265) · Mac hardware encoding";
 "settings.resolution" = "Resolution is preserved. Choose the frame rate under Processing speed. Existing settings and queued videos retain their previous frame rate behavior.";
@@ -234,7 +235,7 @@
 "settings.startup" = "Startup";
 "settings.notify" = "Notify when compression completes or fails";
 "settings.notifications" = "Notifications";
-"settings.saveHint" = "Saves with the same file name, location, and extension. The original is kept on failure, cancellation, or no size reduction. After replacement, the uncompressed original is no longer available.";
+"settings.saveHint" = "Documents and HEIC, AVIF, TIFF and JP2 images are saved beside the originals. Replacing videos, M4A, JPEG and PNG removes the originals. Failure, cancellation or no reduction leaves the original unchanged.";
 "settings.save" = "Saving";
 "settings.autoUpdate" = "Check for updates automatically";
 "settings.updateHint" = "You are asked before installation. Updates wait until the queue has no running, waiting, or paused tasks.";
@@ -279,16 +280,16 @@
 "error.imageTooLarge" = "This image exceeds the processing limit (32 megapixels and 128 MB).";
 "error.imageWrite" = "The image could not be written. Check free space and permissions.";
 "error.imagePreservation" = "The original was kept because image color or metadata could not be preserved.";
-"error.imageHelper" = "The image processor is missing. Reinstall the app.";
+"error.imageHelper" = "The image and document processor is missing. Reinstall the app.";
 "input.visual" = "Video / image";
 "input.auto" = "Automatic";
-"image.jpegQuality" = "JPEG quality %@ · Original dimensions";
-"image.jpegQualityLabel" = "JPEG quality";
-"image.qualityHint" = "Default: 85. Lower values can save more space but lose detail. This is not a file-size percentage. Applies to newly added JPEGs.";
+"image.jpegQuality" = "Quality %@ · Original dimensions";
+"image.jpegQualityLabel" = "Image quality";
+"image.qualityHint" = "Applies to JPEG, HEIC, AVIF, JP2 and JPEGs in Office and OpenDocument files. The default is 85. AVIF is capped at 99. Lower values can reduce size and fine detail. PDFs use a fixed screen preset.";
 "image.pngLossless" = "PNG uses lossless compression, preserving pixels, transparency, color and metadata.";
 "error.audioStructure" = "Only M4A with one mono or stereo AAC track is supported. Lossless audio and additional tracks are left unchanged.";
 "error.audioPreservation" = "The original was kept because audio timing, channels, tags or cover artwork could not be preserved.";
-"error.imageFormat" = "JPEG and PNG images are supported. Other formats, including HEIF, are left unchanged.";
+"error.imageFormat" = "This Mac cannot encode this image format. The original is unchanged.";
 "audio.files" = "Audio files (M4A / AAC)";
 "audio.bitrate" = "Target stereo bitrate";
 "audio.bitrateHint" = "Default: 160 kbps. Mono uses half this value, capped at the source bitrate. Sample rate and channels are preserved. This setting is separate from video audio quality.";
@@ -311,7 +312,7 @@
 "notch.received" = "Files received";
 
 "notch.drop.image" = "Compress images";
-"notch.drop.image.hint" = "JPEG uses saved quality; PNG stays lossless";
+"notch.drop.image.hint" = "Replace JPEG and PNG, copy other images";
 "notch.drop.audio" = "Compress audio";
 "notch.drop.audio.hint" = "Use your saved audio quality";
 "notch.drop.automatic" = "Compress files";
@@ -328,8 +329,8 @@
 "notify.settingsSteps" = "Select “%@” and turn on Allow notifications. Permission is checked again when you return.";
 "settings.explainMotion" = "How frame rate affects motion";
 "settings.explainSpeed" = "How speed affects quality";
-"image.pngExplanation" = "PNG compression is lossless, so there is no quality slider. If the result is not smaller, the original is kept.";
-"image.preserveSummary" = "Preserve dimensions, transparency, color, and metadata";
+"image.pngExplanation" = "PNG and TIFF compression preserves pixels.";
+"image.preserveSummary" = "HEIC, AVIF, TIFF and JP2 support single still images. The original is kept.";
 "audio.voicePreset" = "Speech";
 "audio.musicPreset" = "Music";
 "audio.minuteEstimate" = "Estimated size per minute (stereo)";
@@ -361,7 +362,7 @@
 "widgets.displayHint" = "With hover expansion off, always-visible items stay in place and dragging files still opens the notch. Turn off the background for a transparent idle display.";
 
 "music.startUnavailable" = "Check the playback source in Settings.";
-"music.startHint" = "Paused tracks resume. Albums start with the first track, then follow Music’s playback order.";
+"music.startHint" = "Shuffle Library enables song shuffle when starting or resuming the library. Paused tracks resume in place. Albums play in track order.";
 
 "settings.helpFor" = "About %@";
 
@@ -410,3 +411,15 @@
 "music.library" = "Music library";
 "widgets.previous" = "Previous track";
 "widgets.next" = "Next track";
+"media.document" = "Document";
+"notch.drop.document" = "Compress documents";
+"notch.drop.document.hint" = "Save smaller copies beside originals";
+"error.documentStructure" = "This document is unreadable or contains unsupported features such as signatures or encryption. The original is unchanged.";
+"error.documentTooLarge" = "Documents are limited to 128 MB. PDFs can have up to 1,000 pages. Office and OpenDocument files can have up to 10,000 entries and 256 MB unpacked.";
+"error.pdfPreservation" = "Could not write the PDF or verify its pages, text, and annotations. The original is unchanged.";
+"error.copyWrite" = "Could not save a copy. Check the original folder’s permissions and available space.";
+"result.copySaved" = "Saved “%@” beside the original.";
+"completion.copies" = "%@ saved as copies";
+"document.pdf" = "Save a screen copy. Image detail, annotation appearance and spacing in extracted text may change.";
+"document.office" = "Embedded JPEG quality %@ · Lossless PNG · Save a copy";
+"image.tiff" = "Preserve TIFF pixels · Save a copy";
